@@ -1,0 +1,41 @@
+{
+  "name": "discord-self-bot-v3",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc --noEmitOnError",
+    "start:build": "node dist/index.js",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start:pm2": "pnpm build && pm2 start ecosystem.config.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "^11.7.0",
+      "onFail": "download"
+    }
+  },
+  "type": "module",
+  "dependencies": {
+    "@trickstarcandina/discordjs-selfbot": "^0.2.1",
+    "discord.js-selfbot-v13": "^3.7.1",
+    "dotenv": "^17.4.2",
+    "moment-timezone": "^0.6.3",
+    "node-telegram-bot-api": "^2.1.0",
+    "strip-json-comments": "^5.0.3",
+    "winston": "^3.19.0",
+    "winston-daily-rotate-file": "^5.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.2",
+    "@types/strip-json-comments": "^3.0.0",
+    "tsx": "^4.23.13",
+    "typescript": "^7.0.2"
+  }
+}
