@@ -1,8 +1,8 @@
 import { Client, GuildMember, TextChannel } from "discord.js-selfbot-v13";
 import type { ChannelTypes } from "discord.js-selfbot-v13/typings/enums.js";
 import type { Config } from "../types/index.js";
-import { GeneralUtils } from "./index.js";
-import { createOwnerLogger, type Logger } from "./logger.js";
+import { GeneralUtils } from "../utils/index.js";
+import { createOwnerLogger, type Logger } from "../utils/logger.js";
 import Telegram from "./telegram.js";
 
 export default class Discord {

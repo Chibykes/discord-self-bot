@@ -1,38 +1,28 @@
 import dotenv from "dotenv";
-import Discord from "./utils/discord.js";
-import configurations from "./config/index.js";
+import express from "express";
+import adminRoutes from "./routes/admin.js";
+import indexRoutes from "./routes/index.js";
 import logger from "./utils/logger.js";
 
 dotenv.config();
 
-const main = async () => {
-  logger.info("Application starting", {
-    configCount: configurations.length,
-  });
+const PORT = Number(process.env.PORT) || 3000;
 
-  for (const config of configurations) {
-    const ownerLogger = logger.child({
-      owner: config.OWNER,
-      configId: config.ID,
-    });
-    ownerLogger.info("Initializing Discord client");
+const app = express();
 
-    try {
-      const discord = new Discord(config);
-      await discord.initialize();
-      ownerLogger.info("Discord client initialized");
-    } catch (error) {
-      ownerLogger.error("Failed to initialize Discord client", { error });
-      throw error;
-    }
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+app.use("/api", indexRoutes);
+app.use("/api/admin", adminRoutes);
+
+app.listen(PORT, (error?: Error) => {
+  if (error) {
+    logger.error("Failed to start express server", { error });
+    process.exit(1);
   }
 
-  logger.info("All clients initialized");
-};
-
-main().catch((error) => {
-  logger.error("Fatal application error", { error });
-  process.exit(1);
+  logger.info("Express server listening", { port: PORT });
 });
 
 process.on("unhandledRejection", (reason) => {

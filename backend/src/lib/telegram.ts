@@ -1,6 +1,6 @@
 import { Api } from "node-telegram-bot-api";
 import type { Config } from "../types/index.js";
-import { createOwnerLogger } from "./logger.js";
+import { createOwnerLogger } from "../utils/logger.js";
 
 export default class Telegram {
   private config: Config;

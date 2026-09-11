@@ -1,3 +1,4 @@
 allowBuilds:
-  esbuild: false
-  zlib-sync: false
+  esbuild: true
+  msgpackr-extract: true
+  zlib-sync: true
