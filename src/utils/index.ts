@@ -35,13 +35,13 @@ export class GeneralUtils {
   }
 
   static getSecrets() {
-    const path = resolve(process.cwd(), "secrets.json");
+    const path = resolve(process.cwd(), "secrets.jsonc");
     if (!existsSync(path)) {
       throw new Error(
         `Missing ${path}. Create secrets.json (JSONC comments allowed).`
       );
     }
-    
+
     const raw = readFileSync(path, "utf8");
     const parsed: unknown = JSON.parse(stripJsonComments(raw));
 
