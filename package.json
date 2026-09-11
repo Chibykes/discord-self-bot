@@ -1,5 +1,5 @@
 {
-  "name": "discord-self-bot",
+  "name": "discord-self-bot-v3",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
@@ -28,11 +28,13 @@
     "dotenv": "^17.4.2",
     "moment-timezone": "^0.6.3",
     "node-telegram-bot-api": "^2.1.0",
+    "strip-json-comments": "^5.0.3",
     "winston": "^3.19.0",
     "winston-daily-rotate-file": "^5.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.2",
+    "@types/strip-json-comments": "^3.0.0",
     "tsx": "^4.23.13",
     "typescript": "^7.0.2"
   }

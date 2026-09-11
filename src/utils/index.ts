@@ -1,5 +1,9 @@
 import moment from "moment-timezone";
 import { TIMEZONE } from "../constants/index.js";
+import { existsSync, readFileSync } from "fs";
+import { resolve } from "path";
+import stripJsonComments from "strip-json-comments";
+import type { Config } from "../types/index.js";
 
 export class GeneralUtils {
   static momentWithTimezone = () => {
@@ -28,5 +32,23 @@ export class GeneralUtils {
       .replace(/^-|-$/g, "")
       .replace(/^_+|_+$/g, "")
       .trim();
+  }
+
+  static getSecrets() {
+    const path = resolve(process.cwd(), "secrets.json");
+    if (!existsSync(path)) {
+      throw new Error(
+        `Missing ${path}. Create secrets.json (JSONC comments allowed).`
+      );
+    }
+    
+    const raw = readFileSync(path, "utf8");
+    const parsed: unknown = JSON.parse(stripJsonComments(raw));
+
+    if (!Array.isArray(parsed)) {
+      throw new Error("secrets.json must be a JSON array of config objects");
+    }
+
+    return parsed as Config[];
   }
 }
