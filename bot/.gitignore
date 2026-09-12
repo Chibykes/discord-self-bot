@@ -1,8 +1,0 @@
-node_modules/
-dist/
-logs/
-.env
-
-logs.*
-data.json
-secrets.json
