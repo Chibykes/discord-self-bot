@@ -175,10 +175,8 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-image:
-    linear-gradient(to right, var(--border) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--border) 1px, transparent 1px);
-  background-size: 48px 48px;
+  background-image: radial-gradient(circle, var(--border) 1.25px, transparent 1.25px);
+  background-size: 24px 24px;
   mask-image: radial-gradient(ellipse at 30% 20%, black 20%, transparent 70%);
 }
 

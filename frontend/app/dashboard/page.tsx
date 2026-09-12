@@ -25,7 +25,7 @@ export default async function UserDashboardPage() {
         </header>
         <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-6 py-16">
           <p className="text-xs tracking-[0.2em] text-[var(--accent-brand)] uppercase">
-            // user
+            {"// user"}
           </p>
           <h1 className="font-display mt-4 text-4xl">DASHBOARD</h1>
           <p className="mt-3 text-sm text-muted-foreground">
@@ -63,7 +63,7 @@ export default async function UserDashboardPage() {
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-12">
         <p className="text-xs tracking-[0.2em] text-[var(--accent-brand)] uppercase">
-          // your account
+          {"// your account"}
         </p>
         <h1 className="font-display mt-3 text-4xl leading-none sm:text-5xl">
           DASHBOARD
