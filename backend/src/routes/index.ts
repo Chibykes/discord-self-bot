@@ -1,9 +1,8 @@
 import { Router } from "express";
+import IndexController from "../controllers/index.js";
 
 const router = Router();
 
-router.get("/health", (_req, res) => {
-  res.json({ status: "ok" });
-});
+router.get("/health", IndexController.getHealth);
 
 export default router;

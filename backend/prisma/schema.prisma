@@ -1,0 +1,32 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum NotificationMethod {
+  discord
+  telegram
+}
+
+model Bot {
+  id                          Int                 @id @default(autoincrement())
+  owner                       String
+  discordToken                String              @map("discord_token")
+  discordChannelId            String              @map("discord_channel_id")
+  guildId                     String?             @map("guild_id")
+  telegramBotToken            String?             @map("telegram_bot_token")
+  telegramChatId              String?             @map("telegram_chat_id")
+  preferredNotificationMethod NotificationMethod  @default(discord) @map("preferred_notification_method")
+  expiresAt                   DateTime?           @map("expires_at")
+  isActive                    Boolean             @default(true) @map("is_active")
+  createdAt                   DateTime            @default(now()) @map("created_at")
+  updatedAt                   DateTime            @updatedAt @map("updated_at")
+
+  @@index([owner])
+  @@index([isActive])
+  @@map("bots")
+}

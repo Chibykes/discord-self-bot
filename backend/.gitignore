@@ -2,6 +2,7 @@ node_modules/
 dist/
 logs/
 .env
+src/generated/
 
 logs.*
 data.json
