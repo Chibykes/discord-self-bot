@@ -1,3 +1,25 @@
+export { AdminServiceError } from "./admin.js";
+
+export type {
+  AdminBot,
+  AdminBotDetail,
+  AdminLog,
+  AdminOverview,
+  AdminUser,
+  BotRecord,
+  BotStatus,
+  CreateBotInput,
+  CreateUserInput,
+  ListBotsQuery,
+  ListLogsQuery,
+  ListQuery,
+  LogRecord,
+  NotificationMethod,
+  UpdateUserInput,
+  UserRecord,
+  WriteLogInput,
+} from "./admin.js";
+
 export interface Config {
   ID: number;
   OWNER: string;

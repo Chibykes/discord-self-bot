@@ -34,6 +34,24 @@ export class GeneralUtils {
       .trim();
   }
 
+  static text(value: unknown) {
+    return typeof value === "string" ? value.trim() : "";
+  }
+
+  static firstParam(value: string | string[] | undefined) {
+    return Array.isArray(value) ? value[0] : value;
+  }
+
+  static clampLimit(value: unknown, fallback = 50) {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n < 1) return fallback;
+    return Math.min(Math.floor(n), 200);
+  }
+
+  static isEmail(value: string) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+  }
+
   static getSecrets() {
     const path = resolve(process.cwd(), "secrets.jsonc");
     if (!existsSync(path)) {

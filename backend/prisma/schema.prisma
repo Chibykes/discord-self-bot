@@ -12,21 +12,69 @@ enum NotificationMethod {
   telegram
 }
 
+enum BotStatus {
+  running
+  stopped
+  disabled
+}
+
+enum LogLevel {
+  info
+  warn
+  error
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  clerkId   String?  @unique @map("clerk_id")
+  disabled  Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  bots      Bot[]
+  logs      ActivityLog[]
+
+  @@map("users")
+}
+
 model Bot {
   id                          Int                 @id @default(autoincrement())
   owner                       String
+  userId                      String?             @map("user_id")
+  user                        User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
   discordToken                String              @map("discord_token")
   discordChannelId            String              @map("discord_channel_id")
   guildId                     String?             @map("guild_id")
   telegramBotToken            String?             @map("telegram_bot_token")
   telegramChatId              String?             @map("telegram_chat_id")
   preferredNotificationMethod NotificationMethod  @default(discord) @map("preferred_notification_method")
+  status                      BotStatus           @default(stopped)
   expiresAt                   DateTime?           @map("expires_at")
   isActive                    Boolean             @default(true) @map("is_active")
   createdAt                   DateTime            @default(now()) @map("created_at")
   updatedAt                   DateTime            @updatedAt @map("updated_at")
+  logs                        ActivityLog[]
 
   @@index([owner])
+  @@index([userId])
   @@index([isActive])
+  @@index([status])
   @@map("bots")
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  level     LogLevel
+  message   String
+  botId     Int?     @map("bot_id")
+  bot       Bot?     @relation(fields: [botId], references: [id], onDelete: SetNull)
+  userId    String?  @map("user_id")
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([level])
+  @@index([botId])
+  @@map("activity_logs")
 }
