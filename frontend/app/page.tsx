@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { Brand } from "@/components/site/brand";
+import { UserAuthControls } from "@/components/site/user-auth";
 import { ThemePicker } from "@/components/admin/theme-picker";
+
+const hasClerkKeys =
+  Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) &&
+  Boolean(process.env.CLERK_SECRET_KEY);
 
 const features = [
   {
@@ -44,12 +49,24 @@ export default function HomePage() {
           </nav>
           <div className="flex items-center gap-4">
             <ThemePicker />
-            <Link
-              href="/sign-in"
-              className="hidden text-xs tracking-wider text-muted-foreground uppercase transition-colors hover:text-foreground sm:inline"
-            >
-              Log in
-            </Link>
+            {hasClerkKeys ? (
+              <UserAuthControls />
+            ) : (
+              <>
+                <Link
+                  href="/sign-in"
+                  className="text-xs tracking-wider text-muted-foreground uppercase transition-colors hover:text-foreground"
+                >
+                  Log in
+                </Link>
+                <Link
+                  href="/sign-up"
+                  className="text-xs tracking-wider text-muted-foreground uppercase transition-colors hover:text-foreground"
+                >
+                  Sign up
+                </Link>
+              </>
+            )}
             <Link
               href="/admin/login"
               className="border border-foreground bg-foreground px-4 py-2 text-xs tracking-wider text-background uppercase transition-colors hover:bg-transparent hover:text-foreground"

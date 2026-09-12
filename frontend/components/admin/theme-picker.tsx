@@ -1,6 +1,6 @@
 "use client";
 
-import { Moon, Sun1 } from "iconsax-react";
+import { RiMoonLine, RiSunLine } from "@remixicon/react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 
@@ -9,7 +9,9 @@ export function ThemePicker() {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
+    setTimeout(() => {
+      setMounted(true);
+    }, 100);
   }, []);
 
   const dark = resolvedTheme !== "light";
@@ -23,9 +25,9 @@ export function ThemePicker() {
       className="flex h-8 w-8 items-center justify-center border border-border text-foreground transition-colors hover:border-[var(--accent-brand)]"
     >
       {mounted && !dark ? (
-        <Sun1 size={16} variant="Linear" aria-hidden />
+        <RiSunLine size={16} aria-hidden />
       ) : (
-        <Moon size={16} variant="Linear" aria-hidden />
+        <RiMoonLine size={16} aria-hidden />
       )}
     </button>
   );
