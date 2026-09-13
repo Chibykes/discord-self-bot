@@ -57,6 +57,12 @@ export function adminLogsQuery(params: ListLogsParams = {}) {
   };
 }
 
-export function useAdminLogs(params: ListLogsParams = {}) {
-  return useQuery(adminLogsQuery(params));
+export function useAdminLogs(
+  params: ListLogsParams = {},
+  options: { refetchInterval?: number } = {},
+) {
+  return useQuery({
+    ...adminLogsQuery(params),
+    refetchInterval: options.refetchInterval,
+  });
 }

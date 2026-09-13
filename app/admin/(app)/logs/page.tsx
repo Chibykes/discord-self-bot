@@ -16,10 +16,13 @@ function levelClass(level: string) {
 export default function AdminLogsPage() {
   const [query, setQuery] = useState("");
   const [level, setLevel] = useState<(typeof levels)[number]>("all");
-  const logsQuery = useAdminLogs({
-    q: query.trim() || undefined,
-    ...(level === "all" ? {} : { level }),
-  });
+  const logsQuery = useAdminLogs(
+    {
+      q: query.trim() || undefined,
+      ...(level === "all" ? {} : { level }),
+    },
+    { refetchInterval: 10_000 }
+  );
   const logs = logsQuery.data?.logs ?? [];
 
   return (
