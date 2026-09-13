@@ -75,7 +75,11 @@ export default async function UserDashboardPage() {
     { label: "On wire", value: "0", hint: "Nothing connected" },
     {
       label: "Status",
-      value: localUser?.disabled ? "Disabled" : localUser ? "Ready" : "Unsynced",
+      value: localUser?.disabled
+        ? "Disabled"
+        : localUser
+        ? "Ready"
+        : "Unsynced",
       hint: localUser
         ? "Local account linked"
         : "Local user row was not written",

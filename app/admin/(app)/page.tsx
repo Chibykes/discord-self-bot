@@ -1,40 +1,35 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { initialUsers } from "@/lib/mocks/users";
-import { initialBots } from "@/lib/mocks/bots";
-import { initialLogs } from "@/lib/mocks/logs";
+import { useAdminOverview } from "@/services/admin/queries";
+import { ApiError } from "@/lib/api";
 
 export default function AdminOverviewPage() {
-  const [users] = useState(initialUsers);
-  const [bots] = useState(initialBots);
-  const [logs] = useState(initialLogs);
+  const overview = useAdminOverview();
+  const data = overview.data;
 
-  const stats = useMemo(
-    () => [
-      {
-        label: "Users",
-        value: users.length,
-        hint: `${users.filter((u) => u.disabled).length} disabled`,
-      },
-      {
-        label: "On wire",
-        value: bots.filter((b) => b.status === "running").length,
-        hint: `${bots.length} registered`,
-      },
-      {
-        label: "Stopped",
-        value: bots.filter((b) => b.status === "stopped").length,
-        hint: "Ready to start",
-      },
-      {
-        label: "Events",
-        value: logs.length,
-        hint: `${logs.filter((l) => l.level === "error").length} errors`,
-      },
-    ],
-    [users, bots, logs]
-  );
+  const stats = [
+    {
+      label: "Users",
+      value: data?.users ?? 0,
+      hint: `${data?.disabledUsers ?? 0} disabled`,
+    },
+    {
+      label: "On wire",
+      value: data?.runningBots ?? 0,
+      hint: `${data?.bots ?? 0} registered`,
+    },
+    {
+      label: "Stopped",
+      value: data?.stoppedBots ?? 0,
+      hint: `${data?.disabledBots ?? 0} disabled`,
+    },
+    {
+      label: "Events",
+      value: data?.recentLogs.length ?? 0,
+      hint: `${data?.recentLogs.filter((log) => log.level === "error").length ?? 0} errors`,
+    },
+  ];
+  const logs = data?.recentLogs ?? [];
 
   return (
     <div className="mx-auto max-w-6xl space-y-10">
@@ -46,10 +41,17 @@ export default function AdminOverviewPage() {
           SYSTEM STATUS
         </h2>
         <p className="mt-3 max-w-md text-sm text-muted-foreground">
-          Snapshot of accounts and clients currently on the system. Mock data
-          until the API lands.
+          Snapshot of accounts and clients currently on the system.
         </p>
       </div>
+
+      {overview.isError ? (
+        <p className="text-sm text-[#f87171]">
+          {overview.error instanceof ApiError
+            ? overview.error.message
+            : "Could not load overview."}
+        </p>
+      ) : null}
 
       <dl className="grid border border-border bg-[var(--surface)] sm:grid-cols-2 xl:grid-cols-4 [&>div]:border-border [&>div]:sm:border-r [&>div]:xl:border-b-0">
         {stats.map((stat) => (
@@ -60,7 +62,9 @@ export default function AdminOverviewPage() {
             <dt className="text-xs tracking-wider text-muted-foreground uppercase">
               {stat.label}
             </dt>
-            <dd className="font-display mt-2 text-4xl tabular-nums">{stat.value}</dd>
+            <dd className="font-display mt-2 text-4xl tabular-nums">
+              {overview.isPending ? "—" : stat.value}
+            </dd>
             <p className="mt-1 text-xs text-muted-foreground">{stat.hint}</p>
           </div>
         ))}
@@ -81,7 +85,7 @@ export default function AdminOverviewPage() {
             <span className="ml-2 text-muted-foreground">console — logs</span>
           </div>
           <ul>
-            {logs.slice(0, 5).map((log) => (
+            {logs.map((log) => (
               <li
                 key={log.id}
                 className="flex flex-col gap-1 border-b border-border px-4 py-3 last:border-0 sm:flex-row sm:items-center sm:gap-4"
@@ -103,6 +107,11 @@ export default function AdminOverviewPage() {
                 </span>
               </li>
             ))}
+            {!overview.isPending && logs.length === 0 ? (
+              <li className="px-4 py-10 text-center text-muted-foreground">
+                No activity yet.
+              </li>
+            ) : null}
           </ul>
         </div>
       </section>

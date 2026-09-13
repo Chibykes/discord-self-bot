@@ -1,35 +1,37 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
-import { initialUsers, type MockUser } from "@/lib/mocks/users";
+import { ApiError } from "@/lib/api";
 import { Input } from "@/components/ui/input";
+import { useUpdateUser } from "@/services/admin/mutations";
+import { useAdminUsers } from "@/services/admin/queries";
+import type { AdminUser } from "@/services/admin/types";
+
+function errorMessage(error: unknown, fallback: string) {
+  return error instanceof ApiError ? error.message : fallback;
+}
 
 export default function AdminUsersPage() {
-  const [users, setUsers] = useState<MockUser[]>(initialUsers);
   const [query, setQuery] = useState("");
+  const usersQuery = useAdminUsers({ q: query.trim() || undefined });
+  const updateUser = useUpdateUser();
+  const users = usersQuery.data?.users ?? [];
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter(
-      (u) =>
-        u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
-    );
-  }, [users, query]);
-
-  function toggleDisabled(id: string) {
-    setUsers((prev) =>
-      prev.map((user) => {
-        if (user.id !== id) return user;
-        const disabled = !user.disabled;
-        toast.success(
-          disabled
-            ? `${user.name} disabled — bots would stop`
-            : `${user.name} enabled`
-        );
-        return { ...user, disabled };
-      })
+  function toggleDisabled(user: AdminUser) {
+    const disabled = !user.disabled;
+    updateUser.mutate(
+      { id: user.id, disabled },
+      {
+        onSuccess: () => {
+          toast.success(
+            disabled
+              ? `${user.name} disabled — bots taken off the wire`
+              : `${user.name} enabled`,
+          );
+        },
+        onError: (error) => toast.error(errorMessage(error, "Could not update user")),
+      },
     );
   }
 
@@ -54,6 +56,12 @@ export default function AdminUsersPage() {
         />
       </div>
 
+      {usersQuery.isError ? (
+        <p className="text-sm text-[#f87171]">
+          {errorMessage(usersQuery.error, "Could not load users.")}
+        </p>
+      ) : null}
+
       <div className="border border-border bg-[var(--surface)]">
         <div className="hidden grid-cols-[1.2fr_1.4fr_5rem_7rem_7rem] gap-4 border-b border-border px-5 py-3 text-[10px] tracking-wider text-muted-foreground uppercase sm:grid">
           <span>Name</span>
@@ -62,7 +70,7 @@ export default function AdminUsersPage() {
           <span>Status</span>
           <span className="text-right">Action</span>
         </div>
-        {filtered.map((user) => (
+        {users.map((user) => (
           <div
             key={user.id}
             className="grid gap-3 border-b border-border px-5 py-4 last:border-0 sm:grid-cols-[1.2fr_1.4fr_5rem_7rem_7rem] sm:items-center sm:gap-4"
@@ -87,8 +95,9 @@ export default function AdminUsersPage() {
             <div className="sm:text-right">
               <button
                 type="button"
-                onClick={() => toggleDisabled(user.id)}
-                className="text-xs tracking-wider text-foreground uppercase underline-offset-4 hover:text-[var(--accent-brand)] hover:underline"
+                onClick={() => toggleDisabled(user)}
+                disabled={updateUser.isPending}
+                className="text-xs tracking-wider text-foreground uppercase underline-offset-4 hover:text-[var(--accent-brand)] hover:underline disabled:opacity-40"
                 aria-label={user.disabled ? `Enable ${user.name}` : `Disable ${user.name}`}
               >
                 {user.disabled ? "Enable" : "Disable"}
@@ -96,7 +105,12 @@ export default function AdminUsersPage() {
             </div>
           </div>
         ))}
-        {filtered.length === 0 ? (
+        {usersQuery.isPending ? (
+          <p className="px-5 py-10 text-center text-sm text-muted-foreground">
+            Loading users.
+          </p>
+        ) : null}
+        {!usersQuery.isPending && users.length === 0 ? (
           <p className="px-5 py-10 text-center text-sm text-muted-foreground">
             No users match that search.
           </p>
