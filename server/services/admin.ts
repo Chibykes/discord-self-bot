@@ -14,10 +14,12 @@ import {
   type ListBotsQuery,
   type ListLogsQuery,
   type ListQuery,
+  type UpdateBotInput,
   type UpdateUserInput,
   type WriteLogInput,
 } from "@/server/types";
 import { AdminUtils } from "@/server/utils/admin";
+import { SystemUser } from "@/server/services/system-user";
 import { GeneralUtils } from "@/server/utils";
 
 const logInclude = { user: { select: { name: true } } } as const;
@@ -46,8 +48,8 @@ export class AdminService {
   static async overview(): Promise<AdminOverview> {
     const [users, disabledUsers, bots, running, stopped, disabled, logs] =
       await Promise.all([
-        prisma.user.count(),
-        prisma.user.count({ where: { disabled: true } }),
+        prisma.user.count({ where: { isSystem: false } }),
+        prisma.user.count({ where: { disabled: true, isSystem: false } }),
         prisma.bot.count(),
         prisma.bot.count({ where: { status: BotStatus.running } }),
         prisma.bot.count({ where: { status: BotStatus.stopped } }),
@@ -73,16 +75,17 @@ export class AdminService {
   static async listUsers(query: ListQuery): Promise<AdminUser[]> {
     const q = query.q?.trim() ?? "";
     const users = await prisma.user.findMany({
-      ...(q
-        ? {
-            where: {
+      where: {
+        isSystem: false,
+        ...(q
+          ? {
               OR: [
                 { name: { contains: q, mode: "insensitive" as const } },
                 { email: { contains: q, mode: "insensitive" as const } },
               ],
-            },
-          }
-        : {}),
+            }
+          : {}),
+      },
       orderBy: { createdAt: "desc" },
       take: query.limit ?? 50,
       include: userInclude,
@@ -126,6 +129,9 @@ export class AdminService {
 
     const existing = await prisma.user.findUnique({ where: { id } });
     if (!existing) throw new AdminServiceError(404, "User not found");
+    if (existing.isSystem) {
+      throw new AdminServiceError(409, "System user cannot be changed");
+    }
 
     const name = input.name === undefined ? undefined : input.name.trim();
     const email =
@@ -229,34 +235,36 @@ export class AdminService {
   }
 
   static async createBot(input: CreateBotInput): Promise<AdminBot> {
-    const userId = input.userId.trim();
+    const userId = input.userId?.trim() ?? "";
     const discordToken = input.discordToken.trim();
-    const discordChannelId = input.channelId.trim();
+    const discordChannelId = input.channelId?.trim() ?? "";
     const guildId = input.guildId?.trim() ?? "";
-    const method = input.notificationMethod?.trim() || NotificationMethod.discord;
+    const method = input.notificationMethod?.trim() ?? "";
 
-    if (!userId || !discordToken || !discordChannelId) {
-      throw new AdminServiceError(
-        400,
-        "userId, discordToken, and channelId are required",
-      );
+    if (!discordToken) {
+      throw new AdminServiceError(400, "discordToken is required");
     }
-    if (!(method in NotificationMethod)) {
-      throw new AdminServiceError(400, "notificationMethod is invalid");
+    if (!discordChannelId && !guildId) {
+      throw new AdminServiceError(400, "guildId or channelId is required");
+    }
+    if (!method || !(method in NotificationMethod)) {
+      throw new AdminServiceError(400, "notificationMethod is required");
+    }
+    if (!input.expiresAt?.trim()) {
+      throw new AdminServiceError(400, "expiresAt is required");
     }
 
-    const user = await prisma.user.findUnique({ where: { id: userId } });
+    const user = userId
+      ? await prisma.user.findUnique({ where: { id: userId } })
+      : await SystemUser.ensure();
     if (!user) throw new AdminServiceError(404, "User not found");
     if (user.disabled) {
       throw new AdminServiceError(409, "Cannot create a bot for a disabled user");
     }
 
-    let expiresAt: Date | undefined;
-    if (input.expiresAt?.trim()) {
-      expiresAt = new Date(input.expiresAt);
-      if (Number.isNaN(expiresAt.getTime())) {
-        throw new AdminServiceError(400, "expiresAt is invalid");
-      }
+    const expiresAt = new Date(input.expiresAt);
+    if (Number.isNaN(expiresAt.getTime())) {
+      throw new AdminServiceError(400, "expiresAt is invalid");
     }
 
     const telegramBotToken = input.telegramBotToken?.trim() ?? "";
@@ -267,14 +275,14 @@ export class AdminService {
         owner: user.name,
         userId: user.id,
         discordToken,
-        discordChannelId,
         preferredNotificationMethod: method as NotificationMethod,
         status: BotStatus.stopped,
         isActive: false,
+        expiresAt,
+        ...(discordChannelId ? { discordChannelId } : {}),
         ...(guildId ? { guildId } : {}),
         ...(telegramBotToken ? { telegramBotToken } : {}),
         ...(telegramChatId ? { telegramChatId } : {}),
-        ...(expiresAt ? { expiresAt } : {}),
       },
     });
 
@@ -286,6 +294,84 @@ export class AdminService {
     });
 
     return AdminUtils.serializeBot(bot);
+  }
+
+  static async updateBot(id: number, input: UpdateBotInput): Promise<AdminBotDetail> {
+    if (!Number.isInteger(id)) {
+      throw new AdminServiceError(400, "Bot id is invalid");
+    }
+
+    const existing = await prisma.bot.findUnique({ where: { id } });
+    if (!existing) throw new AdminServiceError(404, "Bot not found");
+
+    const method = input.notificationMethod?.trim() || existing.preferredNotificationMethod;
+    if (!(method in NotificationMethod)) {
+      throw new AdminServiceError(400, "notificationMethod is invalid");
+    }
+
+    const guildId =
+      input.guildId !== undefined ? input.guildId.trim() : (existing.guildId ?? "");
+    const discordChannelId =
+      input.channelId !== undefined
+        ? input.channelId.trim()
+        : (existing.discordChannelId ?? "");
+    if (!guildId && !discordChannelId) {
+      throw new AdminServiceError(400, "guildId or channelId is required");
+    }
+
+    const expiresRaw = input.expiresAt?.trim() ?? "";
+    if (!expiresRaw) {
+      throw new AdminServiceError(400, "expiresAt is required");
+    }
+    const expiresAt = new Date(expiresRaw);
+    if (Number.isNaN(expiresAt.getTime())) {
+      throw new AdminServiceError(400, "expiresAt is invalid");
+    }
+
+    let owner = existing.owner;
+    let userId = existing.userId;
+    if (input.userId !== undefined) {
+      const nextUserId = input.userId.trim();
+      const user = nextUserId
+        ? await prisma.user.findUnique({ where: { id: nextUserId } })
+        : await SystemUser.ensure();
+      if (!user) throw new AdminServiceError(404, "User not found");
+      if (user.disabled) {
+        throw new AdminServiceError(409, "Cannot assign a disabled user");
+      }
+      owner = user.name;
+      userId = user.id;
+    }
+
+    const discordToken = input.discordToken?.trim() ?? "";
+
+    const bot = await prisma.bot.update({
+      where: { id },
+      data: {
+        owner,
+        userId,
+        preferredNotificationMethod: method as NotificationMethod,
+        expiresAt,
+        guildId: guildId || null,
+        discordChannelId: discordChannelId || null,
+        ...(discordToken ? { discordToken } : {}),
+        ...(input.telegramBotToken !== undefined
+          ? { telegramBotToken: input.telegramBotToken.trim() || null }
+          : {}),
+        ...(input.telegramChatId !== undefined
+          ? { telegramChatId: input.telegramChatId.trim() || null }
+          : {}),
+      },
+    });
+
+    await this.writeLog({
+      level: LogLevel.info,
+      message: `Bot #${id} updated`,
+      botId: id,
+      ...(userId ? { userId } : {}),
+    });
+
+    return AdminUtils.serializeBotDetail(bot);
   }
 
   static async setBotStatus(id: number, status: string): Promise<AdminBot> {

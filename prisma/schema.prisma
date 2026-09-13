@@ -29,6 +29,7 @@ model User {
   name      String
   email     String   @unique
   clerkId   String?  @unique @map("clerk_id")
+  isSystem  Boolean  @default(false) @map("is_system")
   disabled  Boolean  @default(false)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -44,7 +45,7 @@ model Bot {
   userId                      String?             @map("user_id")
   user                        User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
   discordToken                String              @map("discord_token")
-  discordChannelId            String              @map("discord_channel_id")
+  discordChannelId            String?             @map("discord_channel_id")
   guildId                     String?             @map("guild_id")
   telegramBotToken            String?             @map("telegram_bot_token")
   telegramChatId              String?             @map("telegram_chat_id")

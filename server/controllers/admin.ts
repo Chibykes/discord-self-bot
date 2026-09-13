@@ -68,7 +68,9 @@ export default class AdminController {
     const input = await GeneralUtils.readJson(req);
     return HttpResponse.send(201, async () => ({
       bot: await AdminService.createBot({
-        userId: GeneralUtils.text(input.userId),
+        ...(GeneralUtils.text(input.userId)
+          ? { userId: GeneralUtils.text(input.userId) }
+          : {}),
         discordToken: GeneralUtils.text(input.discordToken),
         channelId:
           GeneralUtils.text(input.discordChannelId) ||
@@ -78,6 +80,38 @@ export default class AdminController {
         telegramBotToken: GeneralUtils.text(input.telegramBotToken),
         telegramChatId: GeneralUtils.text(input.telegramChatId),
         expiresAt: GeneralUtils.text(input.expiresAt),
+      }),
+    }));
+  }
+
+  static async updateBot(req: Request, id: string) {
+    const input = await GeneralUtils.readJson(req);
+    return HttpResponse.send(200, async () => ({
+      bot: await AdminService.updateBot(Number(id), {
+        ...("userId" in input ? { userId: GeneralUtils.text(input.userId) } : {}),
+        ...("discordToken" in input
+          ? { discordToken: GeneralUtils.text(input.discordToken) }
+          : {}),
+        ...("channelId" in input || "discordChannelId" in input
+          ? {
+              channelId:
+                GeneralUtils.text(input.discordChannelId) ||
+                GeneralUtils.text(input.channelId),
+            }
+          : {}),
+        ...("guildId" in input ? { guildId: GeneralUtils.text(input.guildId) } : {}),
+        ...("notificationMethod" in input
+          ? { notificationMethod: GeneralUtils.text(input.notificationMethod) }
+          : {}),
+        ...("telegramBotToken" in input
+          ? { telegramBotToken: GeneralUtils.text(input.telegramBotToken) }
+          : {}),
+        ...("telegramChatId" in input
+          ? { telegramChatId: GeneralUtils.text(input.telegramChatId) }
+          : {}),
+        ...("expiresAt" in input
+          ? { expiresAt: GeneralUtils.text(input.expiresAt) }
+          : {}),
       }),
     }));
   }

@@ -12,6 +12,7 @@ import type {
   ListLogsParams,
   ListUsersParams,
   LogsResponse,
+  UpdateBotRequest,
   UpdateUserRequest,
   UserResponse,
   UsersResponse,
@@ -56,6 +57,14 @@ export async function createBot(input: CreateBotRequest) {
   return response.data.data;
 }
 
+export async function updateBot(id: number, input: UpdateBotRequest) {
+  const response = await api.patch<ApiSuccess<BotDetailResponse>>(
+    routes.admin.bot(id),
+    input,
+  );
+  return response.data.data;
+}
+
 export async function startBot(id: number) {
   const response = await api.post<ApiSuccess<BotResponse>>(routes.admin.botStart(id));
   return response.data.data;
@@ -68,6 +77,11 @@ export async function stopBot(id: number) {
 
 export async function disableBot(id: number) {
   const response = await api.post<ApiSuccess<BotResponse>>(routes.admin.botDisable(id));
+  return response.data.data;
+}
+
+export async function enableBot(id: number) {
+  const response = await api.post<ApiSuccess<BotResponse>>(routes.admin.botEnable(id));
   return response.data.data;
 }
 

@@ -17,6 +17,7 @@ export type {
   ListQuery,
   LogRecord,
   NotificationMethod,
+  UpdateBotInput,
   UpdateUserInput,
   UserRecord,
   WriteLogInput,

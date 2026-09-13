@@ -1,6 +1,7 @@
 export type {
   BotStatusAction,
   CreateBotRequest,
+  UpdateBotRequest,
   CreateUserRequest,
   ListBotsParams,
   ListLogsParams,

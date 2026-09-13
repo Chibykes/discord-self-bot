@@ -9,6 +9,7 @@ const routes = {
     botStart: (id: number | string) => `/admin/bots/${id}/start`,
     botStop: (id: number | string) => `/admin/bots/${id}/stop`,
     botDisable: (id: number | string) => `/admin/bots/${id}/disable`,
+    botEnable: (id: number | string) => `/admin/bots/${id}/enable`,
     logs: "/admin/logs",
   },
 } as const;

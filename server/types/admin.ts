@@ -15,6 +15,7 @@ export type AdminUser = {
   name: string;
   email: string;
   clerkId: string | null;
+  isSystem: boolean;
   disabled: boolean;
   botCount: number;
   createdAt: string;
@@ -25,7 +26,7 @@ export type AdminBot = {
   owner: string;
   ownerId: string | null;
   guildId: string | null;
-  channelId: string;
+  channelId: string | null;
   status: string;
   notificationMethod: string;
   expiresAt: string | null;
@@ -81,9 +82,20 @@ export type ListBotsQuery = ListQuery & {
 };
 
 export type CreateBotInput = {
-  userId: string;
+  userId?: string;
   discordToken: string;
-  channelId: string;
+  channelId?: string;
+  guildId?: string;
+  notificationMethod?: string;
+  telegramBotToken?: string;
+  telegramChatId?: string;
+  expiresAt?: string;
+};
+
+export type UpdateBotInput = {
+  userId?: string;
+  discordToken?: string;
+  channelId?: string;
   guildId?: string;
   notificationMethod?: string;
   telegramBotToken?: string;
@@ -102,6 +114,7 @@ export type UserRecord = {
   name: string;
   email: string;
   clerkId: string | null;
+  isSystem: boolean;
   disabled: boolean;
   createdAt: Date;
   _count?: { bots: number };
@@ -112,7 +125,7 @@ export type BotRecord = {
   owner: string;
   userId: string | null;
   guildId: string | null;
-  discordChannelId: string;
+  discordChannelId: string | null;
   discordToken: string;
   telegramBotToken: string | null;
   telegramChatId: string | null;

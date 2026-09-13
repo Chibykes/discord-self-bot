@@ -4,8 +4,10 @@ import {
   createUser,
   deleteBot,
   disableBot,
+  enableBot,
   startBot,
   stopBot,
+  updateBot,
   updateUser,
 } from "@/services/admin";
 import queryKeys from "@/services/query-keys";
@@ -13,6 +15,7 @@ import type {
   BotStatusAction,
   CreateBotRequest,
   CreateUserRequest,
+  UpdateBotRequest,
   UpdateUserRequest,
 } from "@/services/admin/types";
 
@@ -46,12 +49,22 @@ export function useCreateBot() {
   });
 }
 
+export function useUpdateBot() {
+  const invalidate = useAdminInvalidator();
+  return useMutation({
+    mutationFn: ({ id, ...input }: UpdateBotRequest & { id: number }) =>
+      updateBot(id, input),
+    onSuccess: invalidate,
+  });
+}
+
 export function useSetBotStatus() {
   const invalidate = useAdminInvalidator();
   return useMutation({
     mutationFn: ({ id, action }: { id: number; action: BotStatusAction }) => {
       if (action === "start") return startBot(id);
       if (action === "stop") return stopBot(id);
+      if (action === "enable") return enableBot(id);
       return disableBot(id);
     },
     onSuccess: invalidate,

@@ -22,9 +22,20 @@ export type ListBotsParams = {
 };
 
 export type CreateBotRequest = {
-  userId: string;
+  userId?: string;
   discordToken: string;
-  channelId: string;
+  channelId?: string;
+  guildId?: string;
+  notificationMethod?: string;
+  telegramBotToken?: string;
+  telegramChatId?: string;
+  expiresAt?: string;
+};
+
+export type UpdateBotRequest = {
+  userId?: string;
+  discordToken?: string;
+  channelId?: string;
   guildId?: string;
   notificationMethod?: string;
   telegramBotToken?: string;
@@ -40,4 +51,4 @@ export type ListLogsParams = {
   limit?: number;
 };
 
-export type BotStatusAction = "start" | "stop" | "disable";
+export type BotStatusAction = "start" | "stop" | "disable" | "enable";

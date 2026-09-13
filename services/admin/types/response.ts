@@ -3,6 +3,7 @@ export type AdminUser = {
   name: string;
   email: string;
   clerkId: string | null;
+  isSystem: boolean;
   disabled: boolean;
   botCount: number;
   createdAt: string;
@@ -13,7 +14,7 @@ export type AdminBot = {
   owner: string;
   ownerId: string | null;
   guildId: string | null;
-  channelId: string;
+  channelId: string | null;
   status: string;
   notificationMethod: string;
   expiresAt: string | null;

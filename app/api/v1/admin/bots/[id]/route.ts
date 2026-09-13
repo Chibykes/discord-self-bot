@@ -12,6 +12,13 @@ export async function GET(req: Request, ctx: RouteContext) {
   return AdminController.getBot(id);
 }
 
+export async function PATCH(req: Request, ctx: RouteContext) {
+  const denied = await AdminAuth.guard(req);
+  if (denied) return denied;
+  const { id } = await ctx.params;
+  return AdminController.updateBot(req, id);
+}
+
 export async function DELETE(req: Request, ctx: RouteContext) {
   const denied = await AdminAuth.guard(req);
   if (denied) return denied;

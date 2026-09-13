@@ -27,7 +27,7 @@ export default function AdminLogsPage() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-xs tracking-[0.2em] text-[var(--accent-brand)] uppercase">
-            // stream
+            {"// stream"}
           </p>
           <h2 className="font-display mt-3 text-4xl leading-none">LOGS</h2>
           <p className="mt-3 max-w-md text-sm text-muted-foreground">
@@ -42,7 +42,11 @@ export default function AdminLogsPage() {
             className="sm:w-72"
             aria-label="Search logs"
           />
-          <div className="flex border border-border" role="group" aria-label="Filter by level">
+          <div
+            className="flex border border-border"
+            role="group"
+            aria-label="Filter by level"
+          >
             {levels.map((item) => (
               <button
                 key={item}
@@ -95,7 +99,9 @@ export default function AdminLogsPage() {
             </li>
           ))}
           {logsQuery.isPending ? (
-            <li className="px-4 py-10 text-center text-muted-foreground">Loading logs.</li>
+            <li className="px-4 py-10 text-center text-muted-foreground">
+              Loading logs.
+            </li>
           ) : null}
           {!logsQuery.isPending && logs.length === 0 ? (
             <li className="px-4 py-10 text-center text-muted-foreground">

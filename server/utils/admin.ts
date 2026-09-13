@@ -18,6 +18,7 @@ export class AdminUtils {
       name: user.name,
       email: user.email,
       clerkId: user.clerkId,
+      isSystem: user.isSystem,
       disabled: user.disabled,
       botCount: user._count?.bots ?? 0,
       createdAt: user.createdAt.toISOString(),

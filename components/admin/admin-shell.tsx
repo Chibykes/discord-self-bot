@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { HambergerMenu, Logout } from "iconsax-react";
+import { Category, Cpu, DocumentText, HambergerMenu, Logout, Profile2User } from "iconsax-react";
 import { useState } from "react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -18,10 +18,10 @@ import {
 } from "@/components/ui/sheet";
 
 const navItems = [
-  { href: "/admin", label: "Overview", index: "01" },
-  { href: "/admin/users", label: "Users", index: "02" },
-  { href: "/admin/bots", label: "Bots", index: "03" },
-  { href: "/admin/logs", label: "Logs", index: "04" },
+  { href: "/admin", label: "Overview", icon: Category },
+  { href: "/admin/users", label: "Users", icon: Profile2User },
+  { href: "/admin/bots", label: "Bots", icon: Cpu },
+  { href: "/admin/logs", label: "Logs", icon: DocumentText },
 ] as const;
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
@@ -29,7 +29,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <nav aria-label="Admin" className="flex flex-col">
-      {navItems.map(({ href, label, index }) => {
+      {navItems.map(({ href, label, icon: Icon }) => {
         const active =
           href === "/admin" ? pathname === href : pathname.startsWith(href);
         return (
@@ -47,11 +47,10 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
           >
             <span
               className={cn(
-                "font-mono",
                 active ? "text-[var(--accent-brand)]" : "text-muted-foreground"
               )}
             >
-              {index}
+              <Icon size={16} aria-hidden color="currentColor" />
             </span>
             {label}
           </Link>
@@ -69,7 +68,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border bg-[var(--surface)] px-5 py-6 md:flex">
         <Brand href="/admin" />
         <p className="mt-8 mb-3 text-[10px] tracking-[0.2em] text-muted-foreground uppercase">
-          // console
+          {"// console"}
         </p>
         <NavLinks />
         <form action={logoutAdmin} className="mt-auto">

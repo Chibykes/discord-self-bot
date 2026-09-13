@@ -22,14 +22,18 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { BotControls, statusClass } from "@/components/admin/bot-controls";
 import { useCreateBot, useSetBotStatus } from "@/services/admin/mutations";
 import { useAdminBots, useAdminUsers } from "@/services/admin/queries";
 import type { BotStatusAction } from "@/services/admin/types";
 
-function statusClass(status: string) {
-  if (status === "running") return "text-[var(--success)]";
-  if (status === "disabled") return "text-[#f87171]";
-  return "text-muted-foreground";
+const EXPIRY_PRESETS = [30, 60, 90] as const;
+
+function expiryInDays(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function errorMessage(error: unknown, fallback: string) {
@@ -39,10 +43,14 @@ function errorMessage(error: unknown, fallback: string) {
 export default function AdminBotsPage() {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
-  const [ownerId, setOwnerId] = useState("");
+  const [ownerId, setOwnerId] = useState("system");
   const [guildId, setGuildId] = useState("");
   const [channelId, setChannelId] = useState("");
   const [discordToken, setDiscordToken] = useState("");
+  const [notificationMethod, setNotificationMethod] = useState("discord");
+  const [telegramBotToken, setTelegramBotToken] = useState("");
+  const [telegramChatId, setTelegramChatId] = useState("");
+  const [expiresAt, setExpiresAt] = useState("");
 
   const botsQuery = useAdminBots({ q: query.trim() || undefined });
   const usersQuery = useAdminUsers();
@@ -50,36 +58,61 @@ export default function AdminBotsPage() {
   const setStatus = useSetBotStatus();
   const bots = botsQuery.data?.bots ?? [];
   const owners = (usersQuery.data?.users ?? []).filter((user) => !user.disabled);
-  const selectedOwner = ownerId || owners[0]?.id || "";
 
   function changeStatus(id: number, action: BotStatusAction) {
     setStatus.mutate(
       { id, action },
       {
-        onSuccess: (result) => toast.success(`Bot #${id} marked ${result.bot.status}`),
+        onSuccess: (result) =>
+          toast.success(
+            action === "enable"
+              ? `Bot #${id} enabled`
+              : `Bot #${id} marked ${result.bot.status}`,
+          ),
         onError: (error) => toast.error(errorMessage(error, "Could not update bot")),
       },
     );
   }
 
   function submitBot() {
-    if (!selectedOwner || !channelId.trim() || !discordToken.trim()) {
-      toast.error("Owner, channel id, and Discord token are required");
+    if (!discordToken.trim() || !notificationMethod || !expiresAt) {
+      toast.error("Discord token, notify method, and expiry are required");
+      return;
+    }
+    if (!guildId.trim() && !channelId.trim()) {
+      toast.error("Guild id or channel id is required");
+      return;
+    }
+
+    const expiry = new Date(expiresAt);
+    if (Number.isNaN(expiry.getTime())) {
+      toast.error("Expiry date is invalid");
       return;
     }
 
     createBot.mutate(
       {
-        userId: selectedOwner,
+        ...(ownerId && ownerId !== "system" ? { userId: ownerId } : {}),
         discordToken: discordToken.trim(),
-        channelId: channelId.trim(),
+        notificationMethod,
+        expiresAt: expiry.toISOString(),
+        ...(channelId.trim() ? { channelId: channelId.trim() } : {}),
         ...(guildId.trim() ? { guildId: guildId.trim() } : {}),
+        ...(telegramBotToken.trim()
+          ? { telegramBotToken: telegramBotToken.trim() }
+          : {}),
+        ...(telegramChatId.trim() ? { telegramChatId: telegramChatId.trim() } : {}),
+        ...(expiry ? { expiresAt: expiry.toISOString() } : {}),
       },
       {
         onSuccess: (result) => {
           setGuildId("");
           setChannelId("");
           setDiscordToken("");
+          setNotificationMethod("discord");
+          setTelegramBotToken("");
+          setTelegramChatId("");
+          setExpiresAt("");
           setOpen(false);
           toast.success(`Bot #${result.bot.id} created`);
         },
@@ -113,11 +146,11 @@ export default function AdminBotsPage() {
             <SheetTrigger asChild>
               <Button>New bot</Button>
             </SheetTrigger>
-            <SheetContent className="rounded-none border-border bg-[var(--surface)] sm:max-w-md">
+            <SheetContent className="overflow-y-auto rounded-none border-border bg-[var(--surface)] sm:max-w-md">
               <SheetHeader>
                 <SheetTitle className="font-display text-2xl">CREATE BOT</SheetTitle>
                 <SheetDescription>
-                  Writes a stopped bot for the selected owner.
+                  Owner is optional. Blank uses the system user.
                 </SheetDescription>
               </SheetHeader>
               <div className="grid gap-4 px-4">
@@ -125,11 +158,12 @@ export default function AdminBotsPage() {
                   <Label htmlFor="owner" className="text-xs tracking-wider uppercase">
                     Owner
                   </Label>
-                  <Select value={selectedOwner} onValueChange={setOwnerId}>
+                  <Select value={ownerId} onValueChange={setOwnerId}>
                     <SelectTrigger id="owner" className="w-full rounded-none">
-                      <SelectValue placeholder="Select owner" />
+                      <SelectValue placeholder="System" />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="system">System</SelectItem>
                       {owners.map((user) => (
                         <SelectItem key={user.id} value={user.id}>
                           {user.name}
@@ -155,6 +189,9 @@ export default function AdminBotsPage() {
                   <Label htmlFor="guildId" className="text-xs tracking-wider uppercase">
                     Guild ID
                   </Label>
+                  <p className="text-[10px] text-muted-foreground">
+                    Guild or channel. One is required.
+                  </p>
                   <Input
                     id="guildId"
                     value={guildId}
@@ -171,6 +208,70 @@ export default function AdminBotsPage() {
                     value={channelId}
                     onChange={(e) => setChannelId(e.target.value)}
                     className="font-mono"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="method" className="text-xs tracking-wider uppercase">
+                    Notify via
+                  </Label>
+                  <Select value={notificationMethod} onValueChange={setNotificationMethod}>
+                    <SelectTrigger id="method" className="w-full rounded-none">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="discord">Discord</SelectItem>
+                      <SelectItem value="telegram">Telegram</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="telegramToken" className="text-xs tracking-wider uppercase">
+                    Telegram bot token
+                  </Label>
+                  <p className="text-[10px] text-muted-foreground">Optional</p>
+                  <Input
+                    id="telegramToken"
+                    type="password"
+                    value={telegramBotToken}
+                    onChange={(e) => setTelegramBotToken(e.target.value)}
+                    className="font-mono"
+                    autoComplete="off"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="telegramChat" className="text-xs tracking-wider uppercase">
+                    Telegram chat ID
+                  </Label>
+                  <p className="text-[10px] text-muted-foreground">Optional</p>
+                  <Input
+                    id="telegramChat"
+                    value={telegramChatId}
+                    onChange={(e) => setTelegramChatId(e.target.value)}
+                    className="font-mono"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="expiresAt" className="text-xs tracking-wider uppercase">
+                    Expires
+                  </Label>
+                  <div className="flex gap-2">
+                    {EXPIRY_PRESETS.map((days) => (
+                      <button
+                        key={days}
+                        type="button"
+                        onClick={() => setExpiresAt(expiryInDays(days))}
+                        className="border border-border px-2 py-1 text-[10px] tracking-wider uppercase hover:text-[var(--accent-brand)]"
+                      >
+                        {days} days
+                      </button>
+                    ))}
+                  </div>
+                  <Input
+                    id="expiresAt"
+                    type="datetime-local"
+                    required
+                    value={expiresAt}
+                    onChange={(e) => setExpiresAt(e.target.value)}
                   />
                 </div>
               </div>
@@ -191,7 +292,7 @@ export default function AdminBotsPage() {
       ) : null}
 
       <div className="border border-border bg-[var(--surface)]">
-        <div className="hidden grid-cols-[4rem_1.2fr_1fr_7rem_11rem] gap-4 border-b border-border px-5 py-3 text-[10px] tracking-wider text-muted-foreground uppercase lg:grid">
+        <div className="hidden grid-cols-[4rem_1.2fr_1fr_7rem_7rem] gap-4 border-b border-border px-5 py-3 text-[10px] tracking-wider text-muted-foreground uppercase lg:grid">
           <span>ID</span>
           <span>Owner</span>
           <span>Guild</span>
@@ -201,7 +302,7 @@ export default function AdminBotsPage() {
         {bots.map((bot) => (
           <div
             key={bot.id}
-            className="grid gap-3 border-b border-border px-5 py-4 last:border-0 lg:grid-cols-[4rem_1.2fr_1fr_7rem_11rem] lg:items-center"
+            className="grid gap-3 border-b border-border px-5 py-4 last:border-0 lg:grid-cols-[4rem_1.2fr_1fr_7rem_7rem] lg:items-center"
           >
             <p className="font-mono text-sm text-[var(--accent-brand)]">#{bot.id}</p>
             <div>
@@ -216,34 +317,12 @@ export default function AdminBotsPage() {
             <p className={`text-xs tracking-wider uppercase ${statusClass(bot.status)}`}>
               {bot.status}
             </p>
-            <div className="flex gap-4 lg:justify-end">
-              <button
-                type="button"
-                className="text-xs tracking-wider uppercase hover:text-[var(--accent-brand)] disabled:opacity-30"
-                disabled={
-                  setStatus.isPending || bot.status === "running" || bot.status === "disabled"
-                }
-                onClick={() => changeStatus(bot.id, "start")}
-              >
-                Start
-              </button>
-              <button
-                type="button"
-                className="text-xs tracking-wider uppercase hover:text-[var(--accent-brand)] disabled:opacity-30"
-                disabled={setStatus.isPending || bot.status !== "running"}
-                onClick={() => changeStatus(bot.id, "stop")}
-              >
-                Stop
-              </button>
-              <button
-                type="button"
-                className="text-xs tracking-wider uppercase hover:text-[#f87171] disabled:opacity-30"
-                disabled={setStatus.isPending || bot.status === "disabled"}
-                onClick={() => changeStatus(bot.id, "disable")}
-              >
-                Disable
-              </button>
-            </div>
+            <BotControls
+              id={bot.id}
+              status={bot.status}
+              pending={setStatus.isPending && setStatus.variables?.id === bot.id}
+              onAction={changeStatus}
+            />
           </div>
         ))}
         {botsQuery.isPending ? (
