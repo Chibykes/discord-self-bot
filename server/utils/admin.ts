@@ -1,0 +1,62 @@
+import "server-only";
+
+import type { BotRecord, LogRecord, UserRecord } from "@/server/types";
+
+export class AdminUtils {
+  static isUniqueConstraintError(error: unknown) {
+    return (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "P2002"
+    );
+  }
+
+  static serializeUser(user: UserRecord) {
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      clerkId: user.clerkId,
+      disabled: user.disabled,
+      botCount: user._count?.bots ?? 0,
+      createdAt: user.createdAt.toISOString(),
+    };
+  }
+
+  static serializeBot(bot: BotRecord) {
+    return {
+      id: bot.id,
+      owner: bot.owner,
+      ownerId: bot.userId,
+      guildId: bot.guildId,
+      channelId: bot.discordChannelId,
+      status: bot.status,
+      notificationMethod: bot.preferredNotificationMethod,
+      expiresAt: bot.expiresAt?.toISOString() ?? null,
+      isActive: bot.isActive,
+      createdAt: bot.createdAt.toISOString(),
+    };
+  }
+
+  static serializeBotDetail(bot: BotRecord) {
+    return {
+      ...this.serializeBot(bot),
+      discordToken: bot.discordToken,
+      telegramBotToken: bot.telegramBotToken,
+      telegramChatId: bot.telegramChatId,
+    };
+  }
+
+  static serializeLog(log: LogRecord) {
+    return {
+      id: log.id,
+      level: log.level,
+      message: log.message,
+      botId: log.botId,
+      userId: log.userId,
+      owner: log.user?.name ?? null,
+      createdAt: log.createdAt.toISOString(),
+    };
+  }
+}
