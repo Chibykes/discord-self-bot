@@ -13,8 +13,11 @@ export type DiscordIdentity = {
   displayName: string | null;
 };
 
+type ActivityLevel = "info" | "warn" | "error";
+
 type DiscordHooks = {
   onDisconnect?: (reason: string) => void;
+  onActivity?: (level: ActivityLevel, message: string) => void | Promise<void>;
 };
 
 export default class Discord {
@@ -30,6 +33,35 @@ export default class Discord {
     this.config = config;
     this.hooks = hooks;
     this.log = AppLogger.child(config.OWNER, config.ID);
+  }
+
+  private activityDetail(meta?: Record<string, unknown>) {
+    if (!meta) return "";
+    const token = this.config.DISCORD_TOKEN;
+    const redact = (value: string) => (token ? value.replaceAll(token, "[redacted]") : value);
+    return Object.entries(meta)
+      .map(([key, value]) => {
+        if (key === "error") {
+          const message = value instanceof Error ? value.message : String(value ?? "");
+          return message ? redact(message) : "";
+        }
+        if (value == null || value === "") return "";
+        return `${key}=${redact(String(value))}`;
+      })
+      .filter(Boolean)
+      .join(", ");
+  }
+
+  private record(level: ActivityLevel, message: string, meta?: Record<string, unknown>) {
+    if (level === "info") this.log.info(message, meta);
+    else if (level === "warn") this.log.warn(message, meta);
+    else this.log.error(message, meta);
+
+    const detail = this.activityDetail(meta);
+    const text = detail ? `${message} (${detail})` : message;
+    void Promise.resolve(this.hooks.onActivity?.(level, text)).catch((error) => {
+      this.log.error("Failed to write activity log", { error });
+    });
   }
 
   get isConnected() {
@@ -49,15 +81,15 @@ export default class Discord {
   async initialize() {
     if (this.connected) return;
 
-    this.log.info("Registering Discord event handlers");
+    this.record("info", "Registering Discord event handlers");
     this.client.once("ready", this.handleOnReady);
     this.client.on("guildMemberAdd", this.handleOnGuildMemberAdd);
     this.client.on("error", (error) => {
-      this.log.error("Discord client error event", { error });
+      this.record("error", "Discord client error", { error });
     });
     this.client.on("invalidated", () => {
       this.connected = false;
-      this.log.error("Discord session invalidated");
+      this.record("error", "Discord session invalidated");
       this.hooks.onDisconnect?.("session invalidated");
     });
 
@@ -77,9 +109,9 @@ export default class Discord {
     this.client.removeAllListeners();
     try {
       await this.client.destroy();
-      this.log.info("Discord client destroyed");
+      this.record("info", "Discord client destroyed");
     } catch (error) {
-      this.log.error("Discord client destroy failed", { error });
+      this.record("error", "Discord client destroy failed", { error });
       throw error;
     } finally {
       this.stopping = false;
@@ -90,15 +122,15 @@ export default class Discord {
     try {
       const discordToken = this.config.DISCORD_TOKEN;
       if (!discordToken) {
-        this.log.error("Discord login aborted: token missing");
+        this.record("error", "Discord login aborted: token missing");
         throw new Error("Discord token is required");
       }
 
-      this.log.info("Logging in to Discord");
+      this.record("info", "Logging in to Discord");
       await this.client.login(discordToken);
-      this.log.info("Discord login successful");
+      this.record("info", "Discord login successful");
     } catch (error) {
-      this.log.error("Discord login failed", { error });
+      this.record("error", "Discord login failed", { error });
       throw new Error(`Failed to login to Discord: ${error}`);
     }
   }
@@ -136,7 +168,7 @@ export default class Discord {
           }
 
           const sent = await channelToSendMessage.send(message);
-          this.log.info("Discord notification sent", {
+          this.record("info", "Discord notification sent", {
             channelId: channelToSendMessage.id,
             guildName: guildName ?? null,
           });
@@ -144,12 +176,15 @@ export default class Discord {
         case "telegram":
           const telegram = new Telegram(this.config);
           await telegram.sendMessage(message);
+          this.record("info", "Telegram notification sent", {
+            chatId: this.config.TELEGRAM_CHAT_ID ?? null,
+          });
           break;
         default:
           throw new Error("Preferred notification method not found");
       }
     } catch (error) {
-      this.log.error("Failed to send notification", {
+      this.record("error", "Failed to send notification", {
         error,
         method: this.config.PREFERRED_NOTIFICATION_METHOD,
         guildName: guildName ?? null,
@@ -177,7 +212,7 @@ export default class Discord {
     );
 
     if (!channel) {
-      this.log.info("Creating guild text channel", {
+      this.record("info", "Creating guild text channel", {
         guildId: this.config.GUILD_ID,
         channelName: generatedChannelName,
       });
@@ -187,14 +222,14 @@ export default class Discord {
           type: 0,
         },
       );
-      this.log.info("Guild text channel created", {
+      this.record("info", "Guild text channel created", {
         channelId: newChannel.id,
         channelName: generatedChannelName,
       });
       return newChannel;
     }
 
-    this.log.debug("Reusing existing guild text channel", {
+    this.record("info", "Reusing existing guild text channel", {
       channelId: channel.id,
       channelName: generatedChannelName,
     });
@@ -203,12 +238,12 @@ export default class Discord {
 
   handleOnReady = async () => {
     try {
-      this.log.info("Discord client ready", {
+      this.record("info", "Discord client ready", {
         userTag: this.client?.user?.tag,
         userId: this.client?.user?.id,
       });
     } catch (error) {
-      this.log.error("Failed to handle ready event", { error });
+      this.record("error", "Failed to handle ready event", { error });
       throw new Error(`Failed to handle on ready: ${error}`);
     }
   };
@@ -220,7 +255,7 @@ export default class Discord {
       const guildName = member?.guild?.name;
       const guildId = member?.guild?.id;
 
-      this.log.info("Guild member joined", {
+      this.record("info", "Guild member joined", {
         username,
         userId,
         guildName,
@@ -232,7 +267,7 @@ export default class Discord {
       if (expiresAt) {
         isExpired = GeneralUtils.isConfigurationExpired(expiresAt);
         if (isExpired) {
-          this.log.warn("Subscription expired; skipping member notification", {
+          this.record("warn", "Subscription expired; skipping member notification", {
             expiresAt,
           });
           await this.sendMessage(
@@ -250,12 +285,12 @@ export default class Discord {
         `:round_pushpin: **Server:**   \`${guildName}\``;
 
       await this.sendMessage(message, guildName);
-      this.log.info("Guild member join notification dispatched", {
+      this.record("info", "Guild member join notification dispatched", {
         userId,
         guildId,
       });
     } catch (error) {
-      this.log.error("Failed to handle guild member add", { error });
+      this.record("error", "Failed to handle guild member add", { error });
       throw new Error(`Failed to handle guild member add: ${error}`);
     }
   };

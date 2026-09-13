@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft2, Eye, EyeSlash } from "iconsax-react";
@@ -17,6 +17,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { useSetBotStatus, useUpdateBot } from "@/services/admin/mutations";
 import { useAdminBot, useAdminLogs, useAdminUsers } from "@/services/admin/queries";
 import type { AdminBotDetail, BotStatusAction } from "@/services/admin/types";
@@ -82,19 +90,18 @@ export default function AdminBotManagerPage() {
   const owners = users.filter((user) => !user.disabled || user.id === bot?.ownerId);
 
   const [form, setForm] = useState<ReturnType<typeof formFromBot> | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
   const [showToken, setShowToken] = useState(false);
 
-  useEffect(() => {
-    if (!bot || usersQuery.isPending) return;
-    setForm((current) => {
-      if (current) return current;
-      const known = users.some((user) => user.id === bot.ownerId);
-      return {
-        ...formFromBot(bot),
-        ownerId: known && bot.ownerId ? bot.ownerId : "system",
-      };
+  function openEdit() {
+    if (!bot) return;
+    const known = users.some((user) => user.id === bot.ownerId);
+    setForm({
+      ...formFromBot(bot),
+      ownerId: known && bot.ownerId ? bot.ownerId : "system",
     });
-  }, [bot, users, usersQuery.isPending]);
+    setEditOpen(true);
+  }
 
   function changeStatus(botId: number, action: BotStatusAction) {
     setStatus.mutate(
@@ -142,6 +149,7 @@ export default function AdminBotManagerPage() {
       {
         onSuccess: (result) => {
           setForm({ ...formFromBot(result.bot), discordToken: "" });
+          setEditOpen(false);
           toast.success(`Bot #${result.bot.id} updated`);
         },
         onError: (error) => toast.error(errorMessage(error, "Could not update bot")),
@@ -176,6 +184,9 @@ export default function AdminBotManagerPage() {
               <p className={`text-xs tracking-wider uppercase ${statusClass(bot.status)}`}>
                 {bot.status}
               </p>
+              <Button variant="outline" onClick={openEdit}>
+                Edit
+              </Button>
               <BotControls
                 id={bot.id}
                 status={bot.status}
@@ -200,7 +211,7 @@ export default function AdminBotManagerPage() {
         <p className="text-sm text-muted-foreground">Loading bot.</p>
       ) : null}
 
-      {bot && form ? (
+      {bot ? (
         <>
           <section className="border border-border bg-[var(--surface)]">
             <div className="border-b border-border px-5 py-3 text-[10px] tracking-wider text-muted-foreground uppercase">
@@ -290,12 +301,17 @@ export default function AdminBotManagerPage() {
             </dl>
           </section>
 
-          <section className="border border-border bg-[var(--surface)]">
-            <div className="border-b border-border px-5 py-3 text-[10px] tracking-wider text-muted-foreground uppercase">
-              Edit
-            </div>
-            <div className="grid gap-4 px-5 py-5 sm:grid-cols-2">
-              <div className="space-y-2 sm:col-span-2">
+          <Sheet open={editOpen} onOpenChange={setEditOpen}>
+            <SheetContent className="overflow-y-auto rounded-none border-border bg-[var(--surface)] sm:max-w-md">
+              <SheetHeader>
+                <SheetTitle className="font-display text-2xl">EDIT BOT</SheetTitle>
+                <SheetDescription>
+                  Blank Discord token keeps the current token.
+                </SheetDescription>
+              </SheetHeader>
+              {form ? (
+              <div className="grid gap-4 px-4">
+              <div className="space-y-2">
                 <Label htmlFor="owner" className="text-xs tracking-wider uppercase">
                   Owner
                 </Label>
@@ -316,7 +332,7 @@ export default function AdminBotManagerPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2 sm:col-span-2">
+              <div className="space-y-2">
                 <Label htmlFor="discordToken" className="text-xs tracking-wider uppercase">
                   Discord token
                 </Label>
@@ -353,7 +369,7 @@ export default function AdminBotManagerPage() {
                   className="font-mono"
                 />
               </div>
-              <div className="space-y-2 sm:col-span-2">
+              <div className="space-y-2">
                 <Label htmlFor="method" className="text-xs tracking-wider uppercase">
                   Notify via
                 </Label>
@@ -396,7 +412,7 @@ export default function AdminBotManagerPage() {
                   className="font-mono"
                 />
               </div>
-              <div className="space-y-2 sm:col-span-2">
+              <div className="space-y-2">
                 <Label htmlFor="expiresAt" className="text-xs tracking-wider uppercase">
                   Expires
                 </Label>
@@ -420,13 +436,15 @@ export default function AdminBotManagerPage() {
                   onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
                 />
               </div>
-            </div>
-            <div className="border-t border-border px-5 py-4">
-              <Button onClick={save} disabled={updateBot.isPending}>
-                Save
-              </Button>
-            </div>
-          </section>
+              </div>
+              ) : null}
+              <SheetFooter>
+                <Button onClick={save} disabled={updateBot.isPending || !form}>
+                  Save
+                </Button>
+              </SheetFooter>
+            </SheetContent>
+          </Sheet>
         </>
       ) : null}
 

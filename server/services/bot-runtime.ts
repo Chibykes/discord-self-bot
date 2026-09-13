@@ -4,6 +4,7 @@ import { BotStatus, LogLevel } from "@/generated/prisma/enums";
 import Discord from "@/server/lib/discord";
 import prisma from "@/server/lib/prisma";
 import type { Config } from "@/server/types";
+import { AppLogger } from "@/server/utils/logger";
 
 type LiveBot = {
   id: number;
@@ -117,6 +118,7 @@ export class BotRuntime {
       onDisconnect: (reason) => {
         void this.markDropped(bot.id, reason);
       },
+      onActivity: (level, message) => this.writeActivity(bot, level, message),
     });
 
     try {
@@ -137,6 +139,25 @@ export class BotRuntime {
     } catch (error) {
       if (!clients.has(bot.id)) await client.destroy().catch(() => undefined);
       throw new Error(loginError(error, bot.discordToken));
+    }
+  }
+
+  private static async writeActivity(
+    bot: LiveBot,
+    level: "info" | "warn" | "error",
+    message: string,
+  ) {
+    try {
+      await prisma.activityLog.create({
+        data: {
+          level: level as LogLevel,
+          message: `Bot #${bot.id} ${message}`,
+          botId: bot.id,
+          ...(bot.userId ? { userId: bot.userId } : {}),
+        },
+      });
+    } catch (error) {
+      AppLogger.error("Failed to write Discord activity log", { error, botId: bot.id });
     }
   }
 
