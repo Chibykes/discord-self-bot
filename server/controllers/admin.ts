@@ -130,14 +130,15 @@ export default class AdminController {
 
   static listLogs(req: Request) {
     const query = new URL(req.url).searchParams;
-    const botId = Number(query.get("botId"));
+    const rawBotId = query.get("botId");
+    const botId = rawBotId ? Number(rawBotId) : NaN;
     return HttpResponse.send(200, async () => ({
       logs: await AdminService.listLogs({
         q: GeneralUtils.text(query.get("q")),
         level: GeneralUtils.text(query.get("level")),
         userId: GeneralUtils.text(query.get("userId")),
         limit: GeneralUtils.clampLimit(query.get("limit"), 100),
-        ...(Number.isInteger(botId) ? { botId } : {}),
+        ...(Number.isInteger(botId) && botId > 0 ? { botId } : {}),
       }),
     }));
   }

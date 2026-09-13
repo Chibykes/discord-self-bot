@@ -431,7 +431,7 @@ export class AdminService {
     const level = query.level?.trim() ?? "";
     const where = {
       ...(level && level in LogLevel ? { level: level as LogLevel } : {}),
-      ...(query.botId !== undefined && Number.isInteger(query.botId)
+      ...(query.botId !== undefined && Number.isInteger(query.botId) && query.botId > 0
         ? { botId: query.botId }
         : {}),
       ...(query.userId ? { userId: query.userId } : {}),
