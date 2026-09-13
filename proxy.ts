@@ -32,7 +32,7 @@ export default hasClerkKeys
         await auth.protect();
       }
     })
-  : async function middleware(req: NextRequest) {
+  : async function proxy(req: NextRequest) {
       const redirect = await adminGuard(req);
       if (redirect) return redirect;
       if (isUserDashboard(req)) {

@@ -105,7 +105,7 @@ We use Clerk’s `<SignIn />` and `<SignUp />` instead of a hand-built email/pas
 
 ### Middleware protects `/dashboard`
 
-`middleware.ts` runs before the page.
+`proxy.ts` runs before the page.
 
 If Clerk keys exist, `clerkMiddleware` plus `auth.protect()` means: no session, no `/dashboard`. Clerk redirects to sign-in.
 
