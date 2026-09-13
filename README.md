@@ -33,7 +33,7 @@ pnpm dev
 
 App listens on [http://localhost:3000](http://localhost:3000).
 
-Point the Clerk webhook at `http://localhost:3000/api/webhooks/clerk` for `user.created`, `user.updated`, and `user.deleted`. Locally: `clerk webhooks listen --forward-to http://localhost:3000/api/webhooks/clerk`.
+Point the Clerk webhook at `http://localhost:3000/api/v1/webhooks/clerk` for `user.created`, `user.updated`, and `user.deleted`. Locally: `clerk webhooks listen --forward-to http://localhost:3000/api/v1/webhooks/clerk`.
 
 Account configs for the Discord clients live in gitignored `secrets.jsonc`. The web process does not start those clients. `Discord` and `Telegram` under `server/lib` are the classes that own that work.
 
@@ -41,7 +41,7 @@ Account configs for the Discord clients live in gitignored `secrets.jsonc`. The 
 
 | Path | Job |
 |---|---|
-| `app/` | Pages and route handlers (`/api/*`) |
+| `app/` | Pages and route handlers (`/api/v1/*`) |
 | `components/` | UI |
 | `lib/` | Client-safe helpers (theme, admin session cookie) |
 | `server/controllers` | HTTP adapters. Classes. |

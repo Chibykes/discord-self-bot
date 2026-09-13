@@ -56,8 +56,8 @@ It is a bad way to wait before letting the current user do something. Webhooks a
 
 So there are two writers, and they do the same safe save (upsert: update if the Clerk id exists, otherwise insert):
 
-1. **Right now, for this user.** Dashboard calls `ClerkUsersService.ensureLocalUser`. `GET /api/me` does the same thing for any client that wants HTTP.
-2. **Later, for everyone.** Clerk calls `POST /api/webhooks/clerk` when the account changes.
+1. **Right now, for this user.** Dashboard calls `ClerkUsersService.ensureLocalUser`. `GET /api/v1/me` does the same thing for any client that wants HTTP.
+2. **Later, for everyone.** Clerk calls `POST /api/v1/webhooks/clerk` when the account changes.
 
 Both can run. They match on `clerk_id`, so they do not create two rows for one person.
 
@@ -119,7 +119,7 @@ If Clerk keys exist, `clerkMiddleware` plus `auth.protect()` means: no session, 
 2. It calls `ClerkUsersService.ensureLocalUser` in-process.
 3. The result is our user row (`id`, `email`, `botCount`), not just the Clerk profile.
 
-`GET /api/me` is the same sync, as HTTP. If the write fails, the page still renders. Status shows “Unsynced”. Sign-in worked. The database copy did not. Usually `DATABASE_URL` is down, or Clerk keys are missing.
+`GET /api/v1/me` is the same sync, as HTTP. If the write fails, the page still renders. Status shows “Unsynced”. Sign-in worked. The database copy did not. Usually `DATABASE_URL` is down, or Clerk keys are missing.
 
 The nav buttons (`SignInButton`, `SignUpButton`, `UserButton`) only change what the header shows. They do not write to Postgres.
 
@@ -131,9 +131,9 @@ This is the part that writes Postgres. Files live under `server/`. Route handler
 
 Same Next process. `auth()` reads the session cookie. There is no second server and no CORS.
 
-### `GET /api/me` — create the row for the person in front of us
+### `GET /api/v1/me` — create the row for the person in front of us
 
-Route: `app/api/me/route.ts`  
+Route: `app/api/v1/me/route.ts`  
 Auth: `server/middleware/clerk-user.ts` (`ClerkUser`)  
 Save logic: `server/services/clerk-users.ts` (`ClerkUsersService.ensureLocalUser`)
 
@@ -147,9 +147,9 @@ What happens:
 
 Why ask Clerk for the email instead of trusting the request body? The browser can send any JSON. The session is the only proof. The email has to come from Clerk, behind the secret key.
 
-### `POST /api/webhooks/clerk` — hear about changes we did not request
+### `POST /api/v1/webhooks/clerk` — hear about changes we did not request
 
-Route: `app/api/webhooks/clerk/route.ts`  
+Route: `app/api/v1/webhooks/clerk/route.ts`  
 Handler: `server/controllers/webhooks.ts` (`WebhookController`)
 
 Clerk signs the body. We verify that signature with `CLERK_WEBHOOK_SIGNING_SECRET` (`verifyWebhook` from `@clerk/nextjs/webhooks`). If the signature is wrong, we return 400 and change nothing.
@@ -179,7 +179,7 @@ Match order:
 2. Else row with this email and an empty `clerk_id` — link it.
 3. Else insert.
 
-If `/api/me` and the webhook run at the same time, one insert wins and the other finds the row. That is why both paths call the same function.
+If `/api/v1/me` and the webhook run at the same time, one insert wins and the other finds the row. That is why both paths call the same function.
 
 ---
 
@@ -188,7 +188,7 @@ If `/api/me` and the webhook run at the same time, one insert wins and the other
 1. Person opens `/sign-up` and creates an account. Clerk stores the login. We do not see the password.
 2. Clerk sends them to `/dashboard`.
 3. Next middleware already required a session to reach that page.
-4. The page calls `ClerkUsersService.ensureLocalUser` (same work as `GET /api/me`).
+4. The page calls `ClerkUsersService.ensureLocalUser` (same work as `GET /api/v1/me`).
 5. The service inserts `users` (`id` = our id, `clerk_id` = Clerk’s id).
 6. Sometime after, Clerk may also POST `user.created`. Upsert finds the same `clerk_id` and does not insert again.
 7. A bot created for them sets `bots.user_id` to `users.id`.
@@ -201,5 +201,5 @@ If step 4 fails and step 6 later succeeds, the row still appears. If step 6 is n
 
 - Admin still signs in with a password. `/admin` does not check a Clerk role.
 - `publicMetadata.role` is the planned way to mark an admin. Nothing reads it yet.
-- `CLERK_WEBHOOK_SIGNING_SECRET` must be filled in, and a Dashboard webhook must point at `/api/webhooks/clerk` for `user.created`, `user.updated`, and `user.deleted`. Locally: `clerk webhooks listen --forward-to http://localhost:3000/api/webhooks/clerk`. The app is port 3000 now, including Clerk sign-in. Add `http://localhost:3000` in the Clerk Dashboard if that origin is still set to `3001`.
+- `CLERK_WEBHOOK_SIGNING_SECRET` must be filled in, and a Dashboard webhook must point at `/api/v1/webhooks/clerk` for `user.created`, `user.updated`, and `user.deleted`. Locally: `clerk webhooks listen --forward-to http://localhost:3000/api/v1/webhooks/clerk`. The app is port 3000 now, including Clerk sign-in. Add `http://localhost:3000` in the Clerk Dashboard if that origin is still set to `3001`.
 - The dashboard shows bot count from the local row. It does not yet create or list bots for that user.
