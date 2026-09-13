@@ -1,8 +1,11 @@
 import "server-only";
 
 import { auth } from "@clerk/nextjs/server";
-import { ClerkSyncError, ClerkUsersService } from "@/server/services/clerk-users";
-import { Http } from "@/server/utils/http";
+import {
+  ClerkSyncError,
+  ClerkUsersService,
+} from "@/server/services/clerk-users";
+import { HttpResponse } from "@/server/utils/http";
 import { AppLogger } from "@/server/utils/logger";
 
 export class ClerkUser {
@@ -15,15 +18,21 @@ export class ClerkUser {
   static async require() {
     try {
       const user = await this.current();
-      if (!user) return { user: null, response: Http.unauthorized() };
+      if (!user) return { user: null, response: HttpResponse.unauthorized() };
       return { user, response: null };
     } catch (error) {
       if (error instanceof ClerkSyncError) {
-        return { user: null, response: Http.error(error.status, error.message) };
+        return {
+          user: null,
+          response: HttpResponse.error(error.status, error.message),
+        };
       }
 
       AppLogger.error("Failed to sync Clerk user", { error });
-      return { user: null, response: Http.error(500, "Failed to sync user") };
+      return {
+        user: null,
+        response: HttpResponse.error(500, "Failed to sync user"),
+      };
     }
   }
 }

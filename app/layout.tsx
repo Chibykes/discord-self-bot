@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
+import { QueryProvider } from "@/components/providers/query-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
@@ -15,20 +16,22 @@ const hasClerkKeys =
 
 function Providers({ children }: { children: React.ReactNode }) {
   const tree = (
-    <ThemeProvider>
-      {children}
-      <Toaster
-        theme="dark"
-        toastOptions={{
-          style: {
-            borderRadius: 0,
-            border: "1px solid #27272e",
-            background: "#131317",
-            color: "#e8e8ea",
-          },
-        }}
-      />
-    </ThemeProvider>
+    <QueryProvider>
+      <ThemeProvider>
+        {children}
+        <Toaster
+          theme="dark"
+          toastOptions={{
+            style: {
+              borderRadius: 0,
+              border: "1px solid #27272e",
+              background: "#131317",
+              color: "#e8e8ea",
+            },
+          }}
+        />
+      </ThemeProvider>
+    </QueryProvider>
   );
 
   if (!hasClerkKeys) return tree;

@@ -6,7 +6,7 @@ import {
   ClerkSyncError,
   ClerkUsersService,
 } from "@/server/services/clerk-users";
-import { Http } from "@/server/utils/http";
+import { HttpResponse } from "@/server/utils/http";
 import { AppLogger } from "@/server/utils/logger";
 
 type ClerkName = {
@@ -31,9 +31,11 @@ export class WebhookController {
 
   private static primaryEmail(input: ClerkEmail) {
     const primary = input.email_addresses.find(
-      (address) => address.id === input.primary_email_address_id,
+      (address) => address.id === input.primary_email_address_id
     );
-    return primary?.email_address ?? input.email_addresses[0]?.email_address ?? "";
+    return (
+      primary?.email_address ?? input.email_addresses[0]?.email_address ?? ""
+    );
   }
 
   static async clerk(req: NextRequest) {
@@ -42,7 +44,7 @@ export class WebhookController {
       evt = await verifyWebhook(req);
     } catch (error) {
       AppLogger.warn("Clerk webhook verification failed", { error });
-      return Http.error(400, "Webhook verification failed");
+      return HttpResponse.error(400, "Webhook verification failed");
     }
 
     try {
@@ -53,7 +55,7 @@ export class WebhookController {
             clerkId: evt.data.id,
             type: evt.type,
           });
-          return Http.json(200, { ok: true, skipped: "missing-email" });
+          return HttpResponse.json(200, { ok: true, skipped: "missing-email" });
         }
 
         await ClerkUsersService.upsertClerkUser({
@@ -65,7 +67,7 @@ export class WebhookController {
         if (evt.data.id) await ClerkUsersService.disableClerkUser(evt.data.id);
       }
 
-      return Http.json(200, { ok: true });
+      return HttpResponse.json(200, { ok: true });
     } catch (error) {
       if (error instanceof ClerkSyncError) {
         AppLogger.error("Clerk webhook sync rejected", {
@@ -73,11 +75,11 @@ export class WebhookController {
           status: error.status,
           message: error.message,
         });
-        return Http.error(500, error.message);
+        return HttpResponse.error(500, error.message);
       }
 
       AppLogger.error("Clerk webhook sync failed", { type: evt.type, error });
-      return Http.error(500, "Webhook sync failed");
+      return HttpResponse.error(500, "Webhook sync failed");
     }
   }
 }

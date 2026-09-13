@@ -1,0 +1,62 @@
+import { useQuery } from "@tanstack/react-query";
+import { getBot, getOverview, listBots, listLogs, listUsers } from "@/services/admin";
+import queryKeys from "@/services/query-keys";
+import type { ListBotsParams, ListLogsParams, ListUsersParams } from "@/services/admin/types";
+
+export function adminOverviewQuery() {
+  return {
+    queryKey: queryKeys.admin.overview,
+    queryFn: getOverview,
+  };
+}
+
+export function useAdminOverview() {
+  return useQuery(adminOverviewQuery());
+}
+
+export function adminUsersQuery(params: ListUsersParams = {}) {
+  return {
+    queryKey: queryKeys.admin.users(params),
+    queryFn: () => listUsers(params),
+  };
+}
+
+export function useAdminUsers(params: ListUsersParams = {}) {
+  return useQuery(adminUsersQuery(params));
+}
+
+export function adminBotsQuery(params: ListBotsParams = {}) {
+  return {
+    queryKey: queryKeys.admin.bots(params),
+    queryFn: () => listBots(params),
+  };
+}
+
+export function useAdminBots(params: ListBotsParams = {}) {
+  return useQuery(adminBotsQuery(params));
+}
+
+export function adminBotQuery(id: number) {
+  return {
+    queryKey: queryKeys.admin.bot(id),
+    queryFn: () => getBot(id),
+  };
+}
+
+export function useAdminBot(id: number, enabled = true) {
+  return useQuery({
+    ...adminBotQuery(id),
+    enabled: enabled && Number.isInteger(id),
+  });
+}
+
+export function adminLogsQuery(params: ListLogsParams = {}) {
+  return {
+    queryKey: queryKeys.admin.logs(params),
+    queryFn: () => listLogs(params),
+  };
+}
+
+export function useAdminLogs(params: ListLogsParams = {}) {
+  return useQuery(adminLogsQuery(params));
+}

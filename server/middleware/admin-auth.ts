@@ -1,9 +1,9 @@
 import "server-only";
 
 import { timingSafeEqual } from "node:crypto";
-import { NextResponse } from "next/server";
 import { ADMIN_SESSION_COOKIE } from "@/lib/constants";
 import { verifyAdminSessionToken } from "@/lib/admin-auth-edge";
+import { HttpResponse } from "@/server/utils/http";
 
 export class AdminAuth {
   private static safeEqual(left: string, right: string) {
@@ -26,13 +26,18 @@ export class AdminAuth {
   static async guard(req: Request) {
     const expected = process.env.ADMIN_LOGIN_PASSWORD ?? "";
     const header = req.headers.get("authorization") ?? "";
-    const bearer = header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
+    const bearer = header.startsWith("Bearer ")
+      ? header.slice("Bearer ".length)
+      : "";
 
     if (expected && bearer && this.safeEqual(bearer, expected)) return null;
 
-    const token = this.readCookie(req.headers.get("cookie") ?? "", ADMIN_SESSION_COOKIE);
+    const token = this.readCookie(
+      req.headers.get("cookie") ?? "",
+      ADMIN_SESSION_COOKIE
+    );
     if (token && (await verifyAdminSessionToken(token))) return null;
 
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return HttpResponse.unauthorized();
   }
 }

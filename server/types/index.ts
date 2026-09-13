@@ -1,5 +1,7 @@
 export { AdminServiceError } from "./admin";
 
+export type { ApiFailure, ApiFieldError, ApiResponse, ApiSuccess } from "./http";
+
 export type {
   AdminBot,
   AdminBotDetail,

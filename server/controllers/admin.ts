@@ -2,16 +2,16 @@ import "server-only";
 
 import { AdminService } from "@/server/services/admin";
 import { GeneralUtils } from "@/server/utils";
-import { Http } from "@/server/utils/http";
+import { HttpResponse } from "@/server/utils/http";
 
 export default class AdminController {
   static overview() {
-    return Http.send(200, async () => AdminService.overview());
+    return HttpResponse.send(200, async () => AdminService.overview());
   }
 
   static listUsers(req: Request) {
     const query = new URL(req.url).searchParams;
-    return Http.send(200, async () => ({
+    return HttpResponse.send(200, async () => ({
       users: await AdminService.listUsers({
         q: GeneralUtils.text(query.get("q")),
         limit: GeneralUtils.clampLimit(query.get("limit")),
@@ -21,7 +21,7 @@ export default class AdminController {
 
   static async createUser(req: Request) {
     const input = await GeneralUtils.readJson(req);
-    return Http.send(201, async () => ({
+    return HttpResponse.send(201, async () => ({
       user: await AdminService.createUser({
         name: GeneralUtils.text(input.name),
         email: GeneralUtils.text(input.email),
@@ -32,20 +32,24 @@ export default class AdminController {
 
   static async updateUser(req: Request, id: string) {
     const input = await GeneralUtils.readJson(req);
-    return Http.send(200, async () => ({
+    return HttpResponse.send(200, async () => ({
       user: await AdminService.updateUser(id, {
-        ...(input.name !== undefined ? { name: GeneralUtils.text(input.name) } : {}),
+        ...(input.name !== undefined
+          ? { name: GeneralUtils.text(input.name) }
+          : {}),
         ...(input.email !== undefined
           ? { email: GeneralUtils.text(input.email) }
           : {}),
-        ...(typeof input.disabled === "boolean" ? { disabled: input.disabled } : {}),
+        ...(typeof input.disabled === "boolean"
+          ? { disabled: input.disabled }
+          : {}),
       }),
     }));
   }
 
   static listBots(req: Request) {
     const query = new URL(req.url).searchParams;
-    return Http.send(200, async () => ({
+    return HttpResponse.send(200, async () => ({
       bots: await AdminService.listBots({
         q: GeneralUtils.text(query.get("q")),
         status: GeneralUtils.text(query.get("status")),
@@ -55,14 +59,14 @@ export default class AdminController {
   }
 
   static getBot(id: string) {
-    return Http.send(200, async () => ({
+    return HttpResponse.send(200, async () => ({
       bot: await AdminService.getBot(Number(id)),
     }));
   }
 
   static async createBot(req: Request) {
     const input = await GeneralUtils.readJson(req);
-    return Http.send(201, async () => ({
+    return HttpResponse.send(201, async () => ({
       bot: await AdminService.createBot({
         userId: GeneralUtils.text(input.userId),
         discordToken: GeneralUtils.text(input.discordToken),
@@ -79,13 +83,13 @@ export default class AdminController {
   }
 
   static setBotStatus(id: string, status: string) {
-    return Http.send(200, async () => ({
+    return HttpResponse.send(200, async () => ({
       bot: await AdminService.setBotStatus(Number(id), status),
     }));
   }
 
   static deleteBot(id: string) {
-    return Http.send(204, async () => {
+    return HttpResponse.send(204, async () => {
       await AdminService.deleteBot(Number(id));
     });
   }
@@ -93,7 +97,7 @@ export default class AdminController {
   static listLogs(req: Request) {
     const query = new URL(req.url).searchParams;
     const botId = Number(query.get("botId"));
-    return Http.send(200, async () => ({
+    return HttpResponse.send(200, async () => ({
       logs: await AdminService.listLogs({
         q: GeneralUtils.text(query.get("q")),
         level: GeneralUtils.text(query.get("level")),
