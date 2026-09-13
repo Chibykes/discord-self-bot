@@ -13,6 +13,9 @@ export type AdminBot = {
   id: number;
   owner: string;
   ownerId: string | null;
+  discordUserId: string | null;
+  discordUsername: string | null;
+  discordDisplayName: string | null;
   guildId: string | null;
   channelId: string | null;
   status: string;

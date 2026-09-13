@@ -7,25 +7,83 @@ import { GeneralUtils } from "@/server/utils";
 import { AppLogger, type Logger } from "@/server/utils/logger";
 import Telegram from "@/server/lib/telegram";
 
+export type DiscordIdentity = {
+  userId: string;
+  username: string;
+  displayName: string | null;
+};
+
+type DiscordHooks = {
+  onDisconnect?: (reason: string) => void;
+};
+
 export default class Discord {
   private client: Client;
   private config: Config;
   private log: Logger;
+  private hooks: DiscordHooks;
+  private connected = false;
+  private stopping = false;
 
-  constructor(config: Config) {
+  constructor(config: Config, hooks: DiscordHooks = {}) {
     this.client = new Client({});
     this.config = config;
+    this.hooks = hooks;
     this.log = AppLogger.child(config.OWNER, config.ID);
   }
 
+  get isConnected() {
+    return this.connected;
+  }
+
+  identity(): DiscordIdentity | null {
+    const user = this.client.user;
+    if (!user?.id || !user.username) return null;
+    return {
+      userId: user.id,
+      username: user.username,
+      displayName: user.globalName || user.displayName || null,
+    };
+  }
+
   async initialize() {
+    if (this.connected) return;
+
     this.log.info("Registering Discord event handlers");
     this.client.once("ready", this.handleOnReady);
     this.client.on("guildMemberAdd", this.handleOnGuildMemberAdd);
     this.client.on("error", (error) => {
       this.log.error("Discord client error event", { error });
     });
-    await this.login();
+    this.client.on("invalidated", () => {
+      this.connected = false;
+      this.log.error("Discord session invalidated");
+      this.hooks.onDisconnect?.("session invalidated");
+    });
+
+    try {
+      await this.login();
+      this.connected = true;
+    } catch (error) {
+      await this.destroy().catch(() => undefined);
+      throw error;
+    }
+  }
+
+  async destroy() {
+    if (this.stopping) return;
+    this.stopping = true;
+    this.connected = false;
+    this.client.removeAllListeners();
+    try {
+      await this.client.destroy();
+      this.log.info("Discord client destroyed");
+    } catch (error) {
+      this.log.error("Discord client destroy failed", { error });
+      throw error;
+    } finally {
+      this.stopping = false;
+    }
   }
 
   async login() {

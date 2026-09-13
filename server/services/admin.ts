@@ -19,6 +19,7 @@ import {
   type WriteLogInput,
 } from "@/server/types";
 import { AdminUtils } from "@/server/utils/admin";
+import { BotRuntime } from "@/server/services/bot-runtime";
 import { SystemUser } from "@/server/services/system-user";
 import { GeneralUtils } from "@/server/utils";
 
@@ -212,6 +213,9 @@ export class AdminService {
             OR: [
               { owner: { contains: q, mode: "insensitive" as const } },
               { guildId: { contains: q } },
+              { discordUserId: { contains: q } },
+              { discordUsername: { contains: q, mode: "insensitive" as const } },
+              { discordDisplayName: { contains: q, mode: "insensitive" as const } },
               ...(Number.isInteger(Number(q)) ? [{ id: Number(q) }] : []),
             ],
           }
@@ -393,6 +397,23 @@ export class AdminService {
       throw new AdminServiceError(409, "Bot is disabled");
     }
 
+    if (next === BotStatus.running) {
+      try {
+        await BotRuntime.start(bot);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Discord login failed";
+        await this.writeLog({
+          level: LogLevel.error,
+          message: `Bot #${id} failed to connect: ${message}`,
+          botId: id,
+          ...(bot.userId ? { userId: bot.userId } : {}),
+        });
+        throw new AdminServiceError(502, message);
+      }
+    } else {
+      await BotRuntime.stop(id);
+    }
+
     const updated = await prisma.bot.update({
       where: { id },
       data: {
@@ -403,7 +424,10 @@ export class AdminService {
 
     await this.writeLog({
       level: next === BotStatus.disabled ? LogLevel.warn : LogLevel.info,
-      message: `Bot #${id} marked ${next}`,
+      message:
+        next === BotStatus.running
+          ? `Bot #${id} connected`
+          : `Bot #${id} marked ${next}`,
       botId: id,
       ...(bot.userId ? { userId: bot.userId } : {}),
     });

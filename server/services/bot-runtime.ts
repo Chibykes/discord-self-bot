@@ -1,0 +1,166 @@
+import "server-only";
+
+import { BotStatus, LogLevel } from "@/generated/prisma/enums";
+import Discord from "@/server/lib/discord";
+import prisma from "@/server/lib/prisma";
+import type { Config } from "@/server/types";
+
+type LiveBot = {
+  id: number;
+  owner: string;
+  userId: string | null;
+  discordToken: string;
+  discordChannelId: string | null;
+  guildId: string | null;
+  telegramBotToken: string | null;
+  telegramChatId: string | null;
+  preferredNotificationMethod: string;
+  expiresAt: Date | null;
+};
+
+const globalRuntime = globalThis as unknown as {
+  discordClients?: Map<number, Discord>;
+  discordStarts?: Map<number, Promise<void>>;
+};
+
+const clients = globalRuntime.discordClients ?? new Map<number, Discord>();
+const starts = globalRuntime.discordStarts ?? new Map<number, Promise<void>>();
+globalRuntime.discordClients = clients;
+globalRuntime.discordStarts = starts;
+
+function toConfig(bot: LiveBot): Config {
+  return {
+    ID: bot.id,
+    OWNER: bot.owner,
+    DISCORD_TOKEN: bot.discordToken,
+    DISCORD_CHANNEL_ID: bot.discordChannelId ?? "",
+    ...(bot.guildId ? { GUILD_ID: bot.guildId } : {}),
+    TELEGRAM_BOT_TOKEN: bot.telegramBotToken,
+    TELEGRAM_CHAT_ID: bot.telegramChatId,
+    PREFERRED_NOTIFICATION_METHOD:
+      bot.preferredNotificationMethod === "telegram" ? "telegram" : "discord",
+    EXPIRES_AT: bot.expiresAt?.toISOString() ?? null,
+  };
+}
+
+function loginError(error: unknown, token: string) {
+  const message = error instanceof Error ? error.message : "Discord login failed";
+  return token ? message.replaceAll(token, "[redacted]") : message;
+}
+
+export class BotRuntime {
+  static isConnected(id: number) {
+    return clients.get(id)?.isConnected ?? false;
+  }
+
+  static async start(bot: LiveBot) {
+    const pending = starts.get(bot.id);
+    if (pending) return pending;
+
+    const work = this.connect(bot).finally(() => {
+      starts.delete(bot.id);
+    });
+    starts.set(bot.id, work);
+    return work;
+  }
+
+  static async stop(id: number) {
+    const pending = starts.get(id);
+    if (pending) await pending.catch(() => undefined);
+
+    const client = clients.get(id);
+    if (!client) return;
+    clients.delete(id);
+    await client.destroy();
+  }
+
+  static async resume() {
+    const bots = await prisma.bot.findMany({
+      where: { status: BotStatus.running, isActive: true },
+    });
+
+    for (const bot of bots) {
+      if (this.isConnected(bot.id)) continue;
+      try {
+        await this.start(bot);
+      } catch (error) {
+        await prisma.bot.update({
+          where: { id: bot.id },
+          data: { status: BotStatus.stopped, isActive: false },
+        });
+        await prisma.activityLog.create({
+          data: {
+            level: LogLevel.error,
+            message: `Bot #${bot.id} failed to resume: ${loginError(error, bot.discordToken)}`,
+            botId: bot.id,
+            ...(bot.userId ? { userId: bot.userId } : {}),
+          },
+        });
+      }
+    }
+  }
+
+  private static async connect(bot: LiveBot) {
+    if (!bot.discordToken.trim()) {
+      throw new Error("Discord token is required");
+    }
+
+    const existing = clients.get(bot.id);
+    if (existing?.isConnected) return;
+
+    if (existing) {
+      clients.delete(bot.id);
+      await existing.destroy().catch(() => undefined);
+    }
+
+    const client = new Discord(toConfig(bot), {
+      onDisconnect: (reason) => {
+        void this.markDropped(bot.id, reason);
+      },
+    });
+
+    try {
+      await client.initialize();
+      const identity = client.identity();
+      if (!identity) {
+        throw new Error("Discord user identity missing after login");
+      }
+      await prisma.bot.update({
+        where: { id: bot.id },
+        data: {
+          discordUserId: identity.userId,
+          discordUsername: identity.username,
+          discordDisplayName: identity.displayName,
+        },
+      });
+      clients.set(bot.id, client);
+    } catch (error) {
+      if (!clients.has(bot.id)) await client.destroy().catch(() => undefined);
+      throw new Error(loginError(error, bot.discordToken));
+    }
+  }
+
+  private static async markDropped(id: number, reason: string) {
+    const client = clients.get(id);
+    if (client) {
+      clients.delete(id);
+      await client.destroy().catch(() => undefined);
+    }
+
+    const bot = await prisma.bot.findUnique({ where: { id } });
+    if (!bot || bot.status !== BotStatus.running) return;
+
+    await prisma.bot.update({
+      where: { id },
+      data: { status: BotStatus.stopped, isActive: false },
+    });
+    await prisma.activityLog.create({
+      data: {
+        level: LogLevel.error,
+        message: `Bot #${id} dropped: ${reason}`,
+        botId: id,
+        ...(bot.userId ? { userId: bot.userId } : {}),
+      },
+    });
+  }
+}

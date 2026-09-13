@@ -45,6 +45,9 @@ model Bot {
   userId                      String?             @map("user_id")
   user                        User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
   discordToken                String              @map("discord_token")
+  discordUserId               String?             @map("discord_user_id")
+  discordUsername             String?             @map("discord_username")
+  discordDisplayName          String?             @map("discord_display_name")
   discordChannelId            String?             @map("discord_channel_id")
   guildId                     String?             @map("guild_id")
   telegramBotToken            String?             @map("telegram_bot_token")
@@ -59,6 +62,8 @@ model Bot {
 
   @@index([owner])
   @@index([userId])
+  @@index([discordUserId])
+  @@index([discordUsername])
   @@index([isActive])
   @@index([status])
   @@map("bots")

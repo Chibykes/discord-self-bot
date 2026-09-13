@@ -215,6 +215,26 @@ export default function AdminBotManagerPage() {
               </div>
               <div>
                 <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
+                  Discord user
+                </dt>
+                <dd className="mt-1">{bot.discordDisplayName || "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
+                  Discord username
+                </dt>
+                <dd className="mt-1 font-mono text-sm">
+                  {bot.discordUsername ? `@${bot.discordUsername}` : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
+                  Discord user ID
+                </dt>
+                <dd className="mt-1 font-mono text-sm">{bot.discordUserId || "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
                   Guild
                 </dt>
                 <dd className="mt-1 font-mono text-sm">{bot.guildId || "—"}</dd>

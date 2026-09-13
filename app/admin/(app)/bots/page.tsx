@@ -22,6 +22,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { Hashtag, People } from "iconsax-react";
 import { BotControls, statusClass } from "@/components/admin/bot-controls";
 import { useCreateBot, useSetBotStatus } from "@/services/admin/mutations";
 import { useAdminBots, useAdminUsers } from "@/services/admin/queries";
@@ -138,7 +139,7 @@ export default function AdminBotsPage() {
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search owner, id, guild"
+            placeholder="Search owner, discord, id, guild"
             className="sm:w-64"
             aria-label="Search bots"
           />
@@ -292,27 +293,39 @@ export default function AdminBotsPage() {
       ) : null}
 
       <div className="border border-border bg-[var(--surface)]">
-        <div className="hidden grid-cols-[4rem_1.2fr_1fr_7rem_7rem] gap-4 border-b border-border px-5 py-3 text-[10px] tracking-wider text-muted-foreground uppercase lg:grid">
+        <div className="hidden grid-cols-[4rem_1fr_1.2fr_1fr_7rem_7rem] gap-4 border-b border-border px-5 py-3 text-[10px] tracking-wider text-muted-foreground uppercase lg:grid">
           <span>ID</span>
           <span>Owner</span>
-          <span>Guild</span>
+          <span>Discord</span>
+          <span>Guild / channel</span>
           <span>Status</span>
           <span className="text-right">Control</span>
         </div>
         {bots.map((bot) => (
           <div
             key={bot.id}
-            className="grid gap-3 border-b border-border px-5 py-4 last:border-0 lg:grid-cols-[4rem_1.2fr_1fr_7rem_7rem] lg:items-center"
+            className="grid gap-3 border-b border-border px-5 py-4 last:border-0 lg:grid-cols-[4rem_1fr_1.2fr_1fr_7rem_7rem] lg:items-center"
           >
             <p className="font-mono text-sm text-[var(--accent-brand)]">#{bot.id}</p>
             <div>
               <p>{bot.owner}</p>
-              <p className="font-mono text-[11px] text-muted-foreground lg:hidden">
-                {bot.guildId || "—"}
+              <p className="text-[11px] text-muted-foreground lg:hidden">
+                {bot.discordDisplayName || bot.discordUsername || "Not connected"}
               </p>
             </div>
-            <p className="hidden font-mono text-xs text-muted-foreground lg:block">
-              {bot.guildId || "—"}
+            <div className="hidden lg:block">
+              <p>{bot.discordDisplayName || bot.discordUsername || "—"}</p>
+              <p className="font-mono text-[11px] text-muted-foreground">
+                {bot.discordUsername ? `@${bot.discordUsername}` : "Not connected"}
+              </p>
+            </div>
+            <p className="hidden items-center gap-1.5 font-mono text-xs text-muted-foreground lg:flex">
+              {bot.guildId ? (
+                <People size={14} color="currentColor" aria-label="Guild" />
+              ) : bot.channelId ? (
+                <Hashtag size={14} color="currentColor" aria-label="Channel" />
+              ) : null}
+              <span>{bot.guildId || bot.channelId || "—"}</span>
             </p>
             <p className={`text-xs tracking-wider uppercase ${statusClass(bot.status)}`}>
               {bot.status}
