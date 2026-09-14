@@ -30,6 +30,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { ApiError } from "@/lib/api";
+import { formatCredits, toStoredCredits } from "@/lib/credits";
 import type { UserBotAction } from "@/services/me";
 import { useCreateMyBot, useSetMyBotStatus } from "@/services/me/mutations";
 import { useMe, useMyBilling, useMyBots } from "@/services/me/queries";
@@ -40,6 +41,7 @@ import { toast } from "sonner";
 
 const PERIODS = [1, 2, 3] as const;
 const VIEW_KEY = "user-bots-view";
+const DEFAULT_PERIOD_COST = toStoredCredits(10_000);
 
 type BotView = "table" | "cards";
 
@@ -67,7 +69,8 @@ export function UserBots() {
   const createBot = useCreateMyBot();
   const setStatus = useSetMyBotStatus();
   const balance = billing.data?.balance ?? me.data?.user.creditBalance ?? 0;
-  const creditsPerPeriod = billing.data?.botPrice.creditsPerPeriod ?? 10_000;
+  const creditsPerPeriod =
+    billing.data?.botPrice.creditsPerPeriod ?? DEFAULT_PERIOD_COST;
   const periodDays = billing.data?.botPrice.periodDays ?? 30;
   const totalCost = periods * creditsPerPeriod;
   const canAfford = balance >= totalCost;
@@ -309,7 +312,7 @@ export function UserBots() {
                     <div className="flex items-end justify-between gap-3">
                       <div>
                         <p className="font-display text-3xl leading-none tracking-tight text-foreground">
-                          {totalCost.toLocaleString()}
+                          {formatCredits(totalCost)}
                         </p>
                         <p className="mt-1 text-xs tracking-wider text-muted-foreground uppercase">
                           Credits · {periods * periodDays} days
@@ -322,7 +325,7 @@ export function UserBots() {
                             canAfford ? "text-foreground" : "text-[#f87171]"
                           }`}
                         >
-                          {balance.toLocaleString()}
+                          {formatCredits(balance)}
                         </p>
                       </div>
                     </div>
@@ -330,7 +333,7 @@ export function UserBots() {
                       <p className="text-xs text-muted-foreground">
                         After create you keep{" "}
                         <span className="font-mono text-foreground">
-                          {(balance - totalCost).toLocaleString()}
+                          {formatCredits(balance - totalCost)}
                         </span>{" "}
                         Credits. No refund if Discord bans the account.
                       </p>
@@ -338,7 +341,7 @@ export function UserBots() {
                       <p className="text-xs text-[#f87171]">
                         Need{" "}
                         <span className="font-mono font-semibold">
-                          {(totalCost - balance).toLocaleString()}
+                          {formatCredits(totalCost - balance)}
                         </span>{" "}
                         more.{" "}
                         <Link

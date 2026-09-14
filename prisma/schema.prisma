@@ -49,7 +49,7 @@ model User {
   clerkId       String?        @unique @map("clerk_id")
   isSystem      Boolean        @default(false) @map("is_system")
   disabled      Boolean        @default(false)
-  creditBalance Int            @default(0) @map("credit_balance")
+  creditBalance Int            @default(0) @map("credit_balance") // stored units: 1 Credit = 100
   createdAt     DateTime       @default(now()) @map("created_at")
   updatedAt     DateTime       @updatedAt @map("updated_at")
   bots          Bot[]
@@ -113,8 +113,8 @@ model WalletLedger {
   id           String           @id @default(cuid())
   userId       String           @map("user_id")
   user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  amount       Int
-  balanceAfter Int              @map("balance_after")
+  amount       Int // stored units: 1 Credit = 100
+  balanceAfter Int              @map("balance_after") // stored units: 1 Credit = 100
   type         WalletLedgerType
   reference    String?          @unique
   botId        Int?             @map("bot_id")
@@ -162,7 +162,7 @@ model Deposit {
   method            DepositMethod  @relation(fields: [methodId], references: [id], onDelete: Restrict)
   fiatCode          String         @map("fiat_code")
   fiatAmount        Float          @map("fiat_amount")
-  creditsAmount     Int            @map("credits_amount")
+  creditsAmount     Int            @map("credits_amount") // stored units: 1 Credit = 100
   status            DepositStatus  @default(pending)
   providerReference String         @unique @map("provider_reference")
   rawPayload        Json?          @map("raw_payload")
@@ -177,7 +177,7 @@ model Deposit {
 
 model BotPrice {
   id               String   @id @default("spinup")
-  creditsPerPeriod Int      @map("credits_per_period")
+  creditsPerPeriod Int      @map("credits_per_period") // stored units: 1 Credit = 100
   periodDays       Int      @map("period_days")
   updatedAt        DateTime @updatedAt @map("updated_at")
 

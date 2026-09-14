@@ -2,11 +2,13 @@ import "server-only";
 
 import { WalletLedgerType } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
+import { toStoredCredits } from "@/lib/credits";
 import prisma from "@/server/lib/prisma";
 import { WalletService } from "@/server/services/wallet";
 import { AdminServiceError } from "@/server/types";
 
 const PERIODS = new Set([1, 2, 3]);
+const DEFAULT_CREDITS_PER_PERIOD = toStoredCredits(10_000);
 
 export class BillingService {
   static async getBotPrice() {
@@ -43,7 +45,7 @@ export class BillingService {
       where: { id: "spinup" },
       create: {
         id: "spinup",
-        creditsPerPeriod: input.creditsPerPeriod ?? 10_000,
+        creditsPerPeriod: input.creditsPerPeriod ?? DEFAULT_CREDITS_PER_PERIOD,
         periodDays: input.periodDays ?? 30,
       },
       update: {

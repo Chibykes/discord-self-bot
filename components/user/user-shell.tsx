@@ -17,6 +17,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { formatCredits } from "@/lib/credits";
 import { useMe, useMyWallet } from "@/services/me/queries";
 
 const navItems = [
@@ -88,7 +89,7 @@ function CreditsBalance() {
         aria-hidden
       />
       <span className="font-mono text-sm tabular-nums tracking-tight">
-        {pending ? "—" : balance.toLocaleString()}
+        {pending ? "—" : formatCredits(balance)}
       </span>
       <span className="sr-only">credits</span>
     </Link>

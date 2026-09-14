@@ -4,6 +4,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client.js";
 import { DepositProvider } from "../generated/prisma/enums.js";
 import { SYSTEM_USER_EMAIL, SYSTEM_USER_NAME } from "../server/constants";
+import { toStoredCredits } from "../lib/credits";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -76,11 +77,11 @@ async function main() {
     where: { id: "spinup" },
     create: {
       id: "spinup",
-      creditsPerPeriod: 10_000,
+      creditsPerPeriod: toStoredCredits(10_000),
       periodDays: 30,
     },
     update: {
-      creditsPerPeriod: 10_000,
+      creditsPerPeriod: toStoredCredits(10_000),
       periodDays: 30,
     },
   });

@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft2, Eye, EyeSlash } from "iconsax-react";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
+import { formatCredits, toStoredCredits } from "@/lib/credits";
 import { BotControls, statusClass } from "@/components/admin/bot-controls";
 import { TargetSpaceFields, targetSpaceFromIds } from "@/components/bots/target-space";
 import {
@@ -85,7 +86,8 @@ export default function UserBotPage() {
   const [form, setForm] = useState<ReturnType<typeof formFromBot> | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [showToken, setShowToken] = useState(false);
-  const renewCost = billing.data?.botPrice.creditsPerPeriod ?? 10_000;
+  const renewCost =
+    billing.data?.botPrice.creditsPerPeriod ?? toStoredCredits(10_000);
   const balance = billing.data?.balance ?? me.data?.user.creditBalance ?? 0;
 
   function openEdit() {
@@ -303,7 +305,7 @@ export default function UserBotPage() {
                     balance < renewCost
                   }
                 >
-                  Renew ({renewCost.toLocaleString()} Credits)
+                  Renew ({formatCredits(renewCost)} Credits)
                 </Button>
               </dd>
             </div>

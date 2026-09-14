@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
+import { fiatToStoredCredits, formatCredits } from "@/lib/credits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,7 +42,7 @@ function PaystackReturnHandler() {
       { reference },
       {
         onSuccess: (result) => {
-          const credits = result.deposit.credited.toLocaleString();
+          const credits = formatCredits(result.deposit.credited);
           toast.success(
             result.deposit.alreadyCredited
               ? `Deposit already credited (+${credits} Credits)`
@@ -100,14 +101,14 @@ function AccountContent() {
   const amount = Number(fiatAmount);
   const creditsPreview =
     Number.isFinite(amount) && rate
-      ? Math.floor(amount * rate.creditsPerUnit)
+      ? fiatToStoredCredits(amount, rate.creditsPerUnit)
       : 0;
 
   const rows = [
     { label: "Name", value: user?.name ?? "—" },
     { label: "Email", value: user?.email ?? "—" },
     { label: "Status", value: user?.disabled ? "Disabled" : user ? "Active" : "—" },
-    { label: "Credits", value: String(balance) },
+    { label: "Credits", value: formatCredits(balance) },
     { label: "Bots", value: String(user?.botCount ?? bots.length) },
     { label: "Local id", value: user?.id ?? "—" },
   ];
@@ -212,7 +213,7 @@ function AccountContent() {
           </div>
         </div>
         <p className="text-sm text-muted-foreground">
-          You get about {creditsPreview.toLocaleString()} Credits.
+          You get about {formatCredits(creditsPreview)} Credits.
         </p>
         <Button
           onClick={fund}
@@ -237,12 +238,12 @@ function AccountContent() {
               }`}
             >
               {entry.amount >= 0 ? "+" : ""}
-              {entry.amount}
+              {formatCredits(entry.amount)}
             </p>
             <div>
               <p className="text-sm tracking-wider uppercase">{entry.type}</p>
               <p className="font-mono text-[11px] text-muted-foreground">
-                bal {entry.balanceAfter}
+                bal {formatCredits(entry.balanceAfter)}
                 {entry.reference ? ` · ${entry.reference}` : ""}
               </p>
             </div>

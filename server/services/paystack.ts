@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { DepositProvider, DepositStatus, WalletLedgerType } from "@/generated/prisma/enums";
+import { fiatToStoredCredits } from "@/lib/credits";
 import prisma from "@/server/lib/prisma";
 import { WalletService } from "@/server/services/wallet";
 import { AdminServiceError } from "@/server/types";
@@ -92,7 +93,7 @@ export class PaystackService {
       throw new AdminServiceError(400, `No active rate for ${method.fiatCode}`);
     }
 
-    const creditsAmount = Math.floor(fiatAmount * rate.creditsPerUnit);
+    const creditsAmount = fiatToStoredCredits(fiatAmount, rate.creditsPerUnit);
     if (creditsAmount < 1) {
       throw new AdminServiceError(400, "Deposit would yield zero credits");
     }

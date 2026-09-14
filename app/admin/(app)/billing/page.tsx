@@ -3,6 +3,11 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
+import {
+  fiatToStoredCredits,
+  formatCredits,
+  fromStoredCredits,
+} from "@/lib/credits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -71,7 +76,7 @@ export default function AdminBillingPage() {
   const sampleDeposit = 10_000;
   const sampleCredits =
     creditsPerUnitPreview !== null
-      ? Math.floor(sampleDeposit * creditsPerUnitPreview)
+      ? fiatToStoredCredits(sampleDeposit, creditsPerUnitPreview)
       : null;
 
   function saveRate() {
@@ -95,10 +100,17 @@ export default function AdminBillingPage() {
   }
 
   function savePrice() {
-    const credits = Number(creditsPerPeriod || botPrice?.creditsPerPeriod);
+    const displayCredits = Number(
+      creditsPerPeriod ||
+        (botPrice ? fromStoredCredits(botPrice.creditsPerPeriod) : ""),
+    );
     const days = Number(periodDays || botPrice?.periodDays);
+    if (!Number.isFinite(displayCredits) || displayCredits <= 0) {
+      toast.error("Credits per period must be positive");
+      return;
+    }
     updatePrice.mutate(
-      { creditsPerPeriod: credits, periodDays: days },
+      { creditsPerPeriod: displayCredits, periodDays: days },
       {
         onSuccess: () => toast.success("Bot price updated"),
         onError: (error) => toast.error(errorMessage(error, "Could not update price")),
@@ -108,8 +120,8 @@ export default function AdminBillingPage() {
 
   function submitAdjust() {
     const amount = Number(adjustAmount);
-    if (!adjustUserId.trim() || !Number.isInteger(amount) || amount === 0) {
-      toast.error("userId and non-zero integer amount required");
+    if (!adjustUserId.trim() || !Number.isFinite(amount) || amount === 0) {
+      toast.error("userId and non-zero credit amount required");
       return;
     }
     adjust.mutate(
@@ -120,7 +132,7 @@ export default function AdminBillingPage() {
       },
       {
         onSuccess: (result) => {
-          toast.success(`Balance now ${result.balance}`);
+          toast.success(`Balance now ${formatCredits(result.balance)}`);
           setAdjustAmount("");
           setAdjustNote("");
         },
@@ -193,7 +205,7 @@ export default function AdminBillingPage() {
                 </span>{" "}
                 →{" "}
                 <span className="font-semibold text-foreground">
-                  {sampleCredits.toLocaleString()} Credits
+                  {formatCredits(sampleCredits)} Credits
                 </span>
               </p>
             ) : (
@@ -371,9 +383,13 @@ export default function AdminBillingPage() {
               </Label>
               <Input
                 value={creditsPerPeriod}
-                placeholder={String(botPrice?.creditsPerPeriod ?? 10000)}
+                placeholder={String(
+                  botPrice
+                    ? fromStoredCredits(botPrice.creditsPerPeriod)
+                    : 10_000,
+                )}
                 onChange={(e) => setCreditsPerPeriod(e.target.value)}
-                inputMode="numeric"
+                inputMode="decimal"
               />
             </div>
             <div className="space-y-2">
@@ -393,7 +409,7 @@ export default function AdminBillingPage() {
           </div>
           {botPrice ? (
             <p className="text-sm text-muted-foreground">
-              Current: {botPrice.creditsPerPeriod.toLocaleString()} credits /{" "}
+              Current: {formatCredits(botPrice.creditsPerPeriod)} Credits /{" "}
               {botPrice.periodDays} days
             </p>
           ) : null}
@@ -423,7 +439,9 @@ export default function AdminBillingPage() {
                 <p className="font-mono text-sm">
                   {deposit.fiatAmount} {deposit.fiatCode}
                 </p>
-                <p className="font-mono text-sm">{deposit.creditsAmount}</p>
+                <p className="font-mono text-sm">
+                  {formatCredits(deposit.creditsAmount)}
+                </p>
                 <p className="text-xs tracking-wider uppercase">{deposit.status}</p>
               </div>
             ))}
@@ -447,12 +465,13 @@ export default function AdminBillingPage() {
             </div>
             <div className="space-y-2">
               <Label className="text-xs tracking-wider uppercase">
-                Amount (+/− credits)
+                Amount (+/− Credits, decimals OK)
               </Label>
               <Input
                 value={adjustAmount}
                 onChange={(e) => setAdjustAmount(e.target.value)}
-                inputMode="numeric"
+                inputMode="decimal"
+                placeholder="e.g. 10.5 or -2.56"
               />
             </div>
             <div className="space-y-2">

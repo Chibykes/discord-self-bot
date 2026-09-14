@@ -2,6 +2,7 @@ import "server-only";
 
 import { BillingService } from "@/server/services/billing";
 import { WalletService } from "@/server/services/wallet";
+import { toStoredCredits } from "@/lib/credits";
 import { GeneralUtils } from "@/server/utils";
 import { HttpResponse } from "@/server/utils/http";
 
@@ -111,7 +112,7 @@ export class AdminBillingController {
     return HttpResponse.send(200, async () => ({
       botPrice: await BillingService.updateBotPrice({
         ...(input.creditsPerPeriod !== undefined
-          ? { creditsPerPeriod: Number(input.creditsPerPeriod) }
+          ? { creditsPerPeriod: toStoredCredits(Number(input.creditsPerPeriod)) }
           : {}),
         ...(input.periodDays !== undefined
           ? { periodDays: Number(input.periodDays) }
@@ -134,7 +135,7 @@ export class AdminBillingController {
   static async adjust(req: Request) {
     const input = await GeneralUtils.readJson(req);
     const userId = GeneralUtils.text(input.userId);
-    const amount = Number(input.amount);
+    const amount = toStoredCredits(Number(input.amount));
     const note = GeneralUtils.text(input.note);
     return HttpResponse.send(200, async () => {
       const result = await WalletService.adjust(
