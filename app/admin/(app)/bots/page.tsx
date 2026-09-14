@@ -115,9 +115,12 @@ export default function AdminBotsPage() {
           setTelegramChatId("");
           setExpiresAt("");
           setOpen(false);
-          toast.success(`Bot #${result.bot.id} created`);
+          toast.success(`Bot #${result.bot.id} created and started`);
         },
-        onError: (error) => toast.error(errorMessage(error, "Could not create bot")),
+        onError: (error) => {
+          setOpen(false);
+          toast.error(errorMessage(error, "Could not create bot"));
+        },
       },
     );
   }

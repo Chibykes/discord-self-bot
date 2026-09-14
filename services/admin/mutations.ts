@@ -45,7 +45,7 @@ export function useCreateBot() {
   const invalidate = useAdminInvalidator();
   return useMutation({
     mutationFn: (input: CreateBotRequest) => createBot(input),
-    onSuccess: invalidate,
+    onSettled: invalidate,
   });
 }
 

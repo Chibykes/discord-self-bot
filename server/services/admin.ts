@@ -297,7 +297,35 @@ export class AdminService {
       userId: user.id,
     });
 
-    return AdminUtils.serializeBot(bot);
+    try {
+      await BotRuntime.start(bot);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Discord login failed";
+      await this.writeLog({
+        level: LogLevel.error,
+        message: `Bot #${bot.id} created, but Discord login failed: ${message}`,
+        botId: bot.id,
+        userId: user.id,
+      });
+      throw new AdminServiceError(
+        502,
+        `Bot #${bot.id} created, but Discord login failed: ${message}`,
+      );
+    }
+
+    const started = await prisma.bot.update({
+      where: { id: bot.id },
+      data: { status: BotStatus.running, isActive: true },
+    });
+
+    await this.writeLog({
+      level: LogLevel.info,
+      message: `Bot #${bot.id} connected`,
+      botId: bot.id,
+      userId: user.id,
+    });
+
+    return AdminUtils.serializeBot(started);
   }
 
   static async updateBot(id: number, input: UpdateBotInput): Promise<AdminBotDetail> {

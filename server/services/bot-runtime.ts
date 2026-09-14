@@ -24,10 +24,10 @@ const globalRuntime = globalThis as unknown as {
   discordStarts?: Map<number, Promise<void>>;
 };
 
-const clients = globalRuntime.discordClients ?? new Map<number, Discord>();
-const starts = globalRuntime.discordStarts ?? new Map<number, Promise<void>>();
-globalRuntime.discordClients = clients;
-globalRuntime.discordStarts = starts;
+const CLIENTS = globalRuntime.discordClients ?? new Map<number, Discord>();
+const STARTS = globalRuntime.discordStarts ?? new Map<number, Promise<void>>();
+globalRuntime.discordClients = CLIENTS;
+globalRuntime.discordStarts = STARTS;
 
 function toConfig(bot: LiveBot): Config {
   return {
@@ -51,27 +51,27 @@ function loginError(error: unknown, token: string) {
 
 export class BotRuntime {
   static isConnected(id: number) {
-    return clients.get(id)?.isConnected ?? false;
+    return CLIENTS.get(id)?.isConnected ?? false;
   }
 
   static async start(bot: LiveBot) {
-    const pending = starts.get(bot.id);
+    const pending = STARTS.get(bot.id);
     if (pending) return pending;
 
     const work = this.connect(bot).finally(() => {
-      starts.delete(bot.id);
+      STARTS.delete(bot.id);
     });
-    starts.set(bot.id, work);
+    STARTS.set(bot.id, work);
     return work;
   }
 
   static async stop(id: number) {
-    const pending = starts.get(id);
+    const pending = STARTS.get(id);
     if (pending) await pending.catch(() => undefined);
 
-    const client = clients.get(id);
+    const client = CLIENTS.get(id);
     if (!client) return;
-    clients.delete(id);
+    CLIENTS.delete(id);
     await client.destroy();
   }
 
@@ -106,11 +106,11 @@ export class BotRuntime {
       throw new Error("Discord token is required");
     }
 
-    const existing = clients.get(bot.id);
+    const existing = CLIENTS.get(bot.id);
     if (existing?.isConnected) return;
 
     if (existing) {
-      clients.delete(bot.id);
+      CLIENTS.delete(bot.id);
       await existing.destroy().catch(() => undefined);
     }
 
@@ -135,9 +135,9 @@ export class BotRuntime {
           discordDisplayName: identity.displayName,
         },
       });
-      clients.set(bot.id, client);
+      CLIENTS.set(bot.id, client);
     } catch (error) {
-      if (!clients.has(bot.id)) await client.destroy().catch(() => undefined);
+      if (!CLIENTS.has(bot.id)) await client.destroy().catch(() => undefined);
       throw new Error(loginError(error, bot.discordToken));
     }
   }
@@ -162,9 +162,9 @@ export class BotRuntime {
   }
 
   private static async markDropped(id: number, reason: string) {
-    const client = clients.get(id);
+    const client = CLIENTS.get(id);
     if (client) {
-      clients.delete(id);
+      CLIENTS.delete(id);
       await client.destroy().catch(() => undefined);
     }
 
