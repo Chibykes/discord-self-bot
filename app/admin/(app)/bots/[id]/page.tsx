@@ -103,7 +103,8 @@ export default function AdminBotManagerPage() {
     setEditOpen(true);
   }
 
-  function changeStatus(botId: number, action: BotStatusAction) {
+  function changeStatus(botId: number, action: BotStatusAction | "pause") {
+    if (action === "pause") return;
     setStatus.mutate(
       { id: botId, action },
       {

@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { More, Play, Slash, Stop, TickCircle } from "iconsax-react";
+import { More, Pause, Play, Slash, Stop, TickCircle } from "iconsax-react";
 import type { BotStatusAction } from "@/services/admin/types";
+import type { UserBotAction } from "@/services/me";
+
+type ControlAction = BotStatusAction | UserBotAction;
 
 const actions = {
   start: { label: "Start", icon: Play },
+  pause: { label: "Pause", icon: Pause },
   stop: { label: "Stop", icon: Stop },
   disable: { label: "Disable", icon: Slash },
   enable: { label: "Enable", icon: TickCircle },
@@ -15,6 +19,12 @@ export function statusActions(status: string): BotStatusAction[] {
   if (status === "running") return ["stop", "disable"];
   if (status === "disabled") return ["enable"];
   return ["start", "disable"];
+}
+
+export function userStatusActions(status: string): UserBotAction[] {
+  if (status === "disabled") return [];
+  if (status === "running") return ["pause", "stop"];
+  return ["start"];
 }
 
 export function statusClass(status: string) {
@@ -29,16 +39,21 @@ export function BotControls({
   pending,
   onAction,
   showManage = true,
+  scope = "admin",
+  manageHref,
 }: {
   id: number;
   status: string;
   pending: boolean;
-  onAction: (id: number, action: BotStatusAction) => void;
+  onAction: (id: number, action: ControlAction) => void;
   showManage?: boolean;
+  scope?: "admin" | "user";
+  manageHref?: string;
 }) {
+  const visible = scope === "user" ? userStatusActions(status) : statusActions(status);
   return (
     <div className="flex items-center gap-1 lg:justify-end">
-      {statusActions(status).map((action) => {
+      {visible.map((action) => {
         const item = actions[action];
         const Icon = item.icon;
         return (
@@ -61,7 +76,7 @@ export function BotControls({
       })}
       {showManage ? (
         <Link
-          href={`/admin/bots/${id}`}
+          href={manageHref ?? `/admin/bots/${id}`}
           aria-label={`Manage bot #${id}`}
           title="Manage"
           className="inline-flex size-8 items-center justify-center text-muted-foreground hover:text-[var(--accent-brand)]"

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { BotStatus, LogLevel, NotificationMethod } from "@/generated/prisma/enums";
+import { BotStatus, LogLevel } from "@/generated/prisma/enums";
 import prisma from "@/server/lib/prisma";
 import {
   AdminServiceError,
@@ -20,11 +20,12 @@ import {
 } from "@/server/types";
 import { AdminUtils } from "@/server/utils/admin";
 import { BotRuntime } from "@/server/services/bot-runtime";
-import { SystemUser } from "@/server/services/system-user";
+import { BotService } from "@/server/services/bots";
 import { GeneralUtils } from "@/server/utils";
 
 const logInclude = { user: { select: { name: true } } } as const;
 const userInclude = { _count: { select: { bots: true } } } as const;
+const adminActor = { role: "admin" } as const;
 
 export class AdminService {
   private static async writeLog(input: WriteLogInput) {
@@ -143,6 +144,14 @@ export class AdminService {
       throw new AdminServiceError(400, "Name cannot be empty");
     }
 
+    if (disabled === true) {
+      const live = await prisma.bot.findMany({
+        where: { userId: id, status: BotStatus.running },
+        select: { id: true },
+      });
+      await Promise.all(live.map((bot) => BotRuntime.stop(bot.id)));
+    }
+
     try {
       const user = await prisma.$transaction(async (tx) => {
         const updated = await tx.user.update({
@@ -203,264 +212,24 @@ export class AdminService {
     }
   }
 
-  static async listBots(query: ListBotsQuery): Promise<AdminBot[]> {
-    const q = query.q?.trim() ?? "";
-    const status = query.status?.trim() ?? "";
-    const where = {
-      ...(status && status in BotStatus ? { status: status as BotStatus } : {}),
-      ...(q
-        ? {
-            OR: [
-              { owner: { contains: q, mode: "insensitive" as const } },
-              { guildId: { contains: q } },
-              { discordUserId: { contains: q } },
-              { discordUsername: { contains: q, mode: "insensitive" as const } },
-              { discordDisplayName: { contains: q, mode: "insensitive" as const } },
-              ...(Number.isInteger(Number(q)) ? [{ id: Number(q) }] : []),
-            ],
-          }
-        : {}),
-    };
-    const bots = await prisma.bot.findMany({
-      ...(Object.keys(where).length > 0 ? { where } : {}),
-      orderBy: { createdAt: "desc" },
-      take: query.limit ?? 50,
-    });
-    return bots.map((bot) => AdminUtils.serializeBot(bot));
+  static listBots(query: ListBotsQuery): Promise<AdminBot[]> {
+    return BotService.list(adminActor, query);
   }
 
-  static async getBot(id: number): Promise<AdminBotDetail> {
-    if (!Number.isInteger(id)) {
-      throw new AdminServiceError(400, "Bot id is invalid");
-    }
-    const bot = await prisma.bot.findUnique({ where: { id } });
-    if (!bot) throw new AdminServiceError(404, "Bot not found");
-    return AdminUtils.serializeBotDetail(bot);
+  static getBot(id: number): Promise<AdminBotDetail> {
+    return BotService.get(adminActor, id);
   }
 
-  static async createBot(input: CreateBotInput): Promise<AdminBot> {
-    const userId = input.userId?.trim() ?? "";
-    const discordToken = input.discordToken.trim();
-    const discordChannelId = input.channelId?.trim() ?? "";
-    const guildId = input.guildId?.trim() ?? "";
-    const method = input.notificationMethod?.trim() ?? "";
-
-    if (!discordToken) {
-      throw new AdminServiceError(400, "discordToken is required");
-    }
-    if (!discordChannelId && !guildId) {
-      throw new AdminServiceError(400, "guildId or channelId is required");
-    }
-    if (!method || !(method in NotificationMethod)) {
-      throw new AdminServiceError(400, "notificationMethod is required");
-    }
-    if (!input.expiresAt?.trim()) {
-      throw new AdminServiceError(400, "expiresAt is required");
-    }
-
-    const user = userId
-      ? await prisma.user.findUnique({ where: { id: userId } })
-      : await SystemUser.ensure();
-    if (!user) throw new AdminServiceError(404, "User not found");
-    if (user.disabled) {
-      throw new AdminServiceError(409, "Cannot create a bot for a disabled user");
-    }
-
-    const expiresAt = new Date(input.expiresAt);
-    if (Number.isNaN(expiresAt.getTime())) {
-      throw new AdminServiceError(400, "expiresAt is invalid");
-    }
-
-    const telegramBotToken = input.telegramBotToken?.trim() ?? "";
-    const telegramChatId = input.telegramChatId?.trim() ?? "";
-
-    const bot = await prisma.bot.create({
-      data: {
-        owner: user.name,
-        userId: user.id,
-        discordToken,
-        preferredNotificationMethod: method as NotificationMethod,
-        status: BotStatus.stopped,
-        isActive: false,
-        expiresAt,
-        ...(discordChannelId ? { discordChannelId } : {}),
-        ...(guildId ? { guildId } : {}),
-        ...(telegramBotToken ? { telegramBotToken } : {}),
-        ...(telegramChatId ? { telegramChatId } : {}),
-      },
-    });
-
-    await this.writeLog({
-      level: LogLevel.info,
-      message: `Bot #${bot.id} created for ${user.name}`,
-      botId: bot.id,
-      userId: user.id,
-    });
-
-    try {
-      await BotRuntime.start(bot);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Discord login failed";
-      await this.writeLog({
-        level: LogLevel.error,
-        message: `Bot #${bot.id} created, but Discord login failed: ${message}`,
-        botId: bot.id,
-        userId: user.id,
-      });
-      throw new AdminServiceError(
-        502,
-        `Bot #${bot.id} created, but Discord login failed: ${message}`,
-      );
-    }
-
-    const started = await prisma.bot.update({
-      where: { id: bot.id },
-      data: { status: BotStatus.running, isActive: true },
-    });
-
-    await this.writeLog({
-      level: LogLevel.info,
-      message: `Bot #${bot.id} connected`,
-      botId: bot.id,
-      userId: user.id,
-    });
-
-    return AdminUtils.serializeBot(started);
+  static createBot(input: CreateBotInput): Promise<AdminBot> {
+    return BotService.create(adminActor, input);
   }
 
-  static async updateBot(id: number, input: UpdateBotInput): Promise<AdminBotDetail> {
-    if (!Number.isInteger(id)) {
-      throw new AdminServiceError(400, "Bot id is invalid");
-    }
-
-    const existing = await prisma.bot.findUnique({ where: { id } });
-    if (!existing) throw new AdminServiceError(404, "Bot not found");
-
-    const method = input.notificationMethod?.trim() || existing.preferredNotificationMethod;
-    if (!(method in NotificationMethod)) {
-      throw new AdminServiceError(400, "notificationMethod is invalid");
-    }
-
-    const guildId =
-      input.guildId !== undefined ? input.guildId.trim() : (existing.guildId ?? "");
-    const discordChannelId =
-      input.channelId !== undefined
-        ? input.channelId.trim()
-        : (existing.discordChannelId ?? "");
-    if (!guildId && !discordChannelId) {
-      throw new AdminServiceError(400, "guildId or channelId is required");
-    }
-
-    const expiresRaw = input.expiresAt?.trim() ?? "";
-    if (!expiresRaw) {
-      throw new AdminServiceError(400, "expiresAt is required");
-    }
-    const expiresAt = new Date(expiresRaw);
-    if (Number.isNaN(expiresAt.getTime())) {
-      throw new AdminServiceError(400, "expiresAt is invalid");
-    }
-
-    let owner = existing.owner;
-    let userId = existing.userId;
-    if (input.userId !== undefined) {
-      const nextUserId = input.userId.trim();
-      const user = nextUserId
-        ? await prisma.user.findUnique({ where: { id: nextUserId } })
-        : await SystemUser.ensure();
-      if (!user) throw new AdminServiceError(404, "User not found");
-      if (user.disabled) {
-        throw new AdminServiceError(409, "Cannot assign a disabled user");
-      }
-      owner = user.name;
-      userId = user.id;
-    }
-
-    const discordToken = input.discordToken?.trim() ?? "";
-
-    const bot = await prisma.bot.update({
-      where: { id },
-      data: {
-        owner,
-        userId,
-        preferredNotificationMethod: method as NotificationMethod,
-        expiresAt,
-        guildId: guildId || null,
-        discordChannelId: discordChannelId || null,
-        ...(discordToken ? { discordToken } : {}),
-        ...(input.telegramBotToken !== undefined
-          ? { telegramBotToken: input.telegramBotToken.trim() || null }
-          : {}),
-        ...(input.telegramChatId !== undefined
-          ? { telegramChatId: input.telegramChatId.trim() || null }
-          : {}),
-      },
-    });
-
-    await this.writeLog({
-      level: LogLevel.info,
-      message: `Bot #${id} updated`,
-      botId: id,
-      ...(userId ? { userId } : {}),
-    });
-
-    return AdminUtils.serializeBotDetail(bot);
+  static updateBot(id: number, input: UpdateBotInput): Promise<AdminBotDetail> {
+    return BotService.update(adminActor, id, input);
   }
 
-  static async setBotStatus(id: number, status: string): Promise<AdminBot> {
-    if (!Number.isInteger(id) || !(status in BotStatus)) {
-      throw new AdminServiceError(400, "Bot id or status is invalid");
-    }
-
-    const bot = await prisma.bot.findUnique({
-      where: { id },
-      include: { user: true },
-    });
-    if (!bot) throw new AdminServiceError(404, "Bot not found");
-
-    const next = status as BotStatus;
-    if (next === BotStatus.running && bot.user?.disabled) {
-      throw new AdminServiceError(409, "Owner is disabled");
-    }
-    if (next === BotStatus.running && bot.status === BotStatus.disabled) {
-      throw new AdminServiceError(409, "Bot is disabled");
-    }
-
-    if (next === BotStatus.running) {
-      try {
-        await BotRuntime.start(bot);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Discord login failed";
-        await this.writeLog({
-          level: LogLevel.error,
-          message: `Bot #${id} failed to connect: ${message}`,
-          botId: id,
-          ...(bot.userId ? { userId: bot.userId } : {}),
-        });
-        throw new AdminServiceError(502, message);
-      }
-    } else {
-      await BotRuntime.stop(id);
-    }
-
-    const updated = await prisma.bot.update({
-      where: { id },
-      data: {
-        status: next,
-        isActive: next === BotStatus.running,
-      },
-    });
-
-    await this.writeLog({
-      level: next === BotStatus.disabled ? LogLevel.warn : LogLevel.info,
-      message:
-        next === BotStatus.running
-          ? `Bot #${id} connected`
-          : `Bot #${id} marked ${next}`,
-      botId: id,
-      ...(bot.userId ? { userId: bot.userId } : {}),
-    });
-
-    return AdminUtils.serializeBot(updated);
+  static setBotStatus(id: number, status: string): Promise<AdminBot> {
+    return BotService.setStatus(adminActor, id, status);
   }
 
   static async deleteBot(id: number): Promise<void> {
@@ -470,6 +239,7 @@ export class AdminService {
     const bot = await prisma.bot.findUnique({ where: { id } });
     if (!bot) throw new AdminServiceError(404, "Bot not found");
 
+    await BotRuntime.stop(id);
     await prisma.bot.delete({ where: { id } });
     await this.writeLog({
       level: LogLevel.warn,
@@ -478,30 +248,7 @@ export class AdminService {
     });
   }
 
-  static async listLogs(query: ListLogsQuery): Promise<AdminLog[]> {
-    const q = query.q?.trim() ?? "";
-    const level = query.level?.trim() ?? "";
-    const where = {
-      ...(level && level in LogLevel ? { level: level as LogLevel } : {}),
-      ...(query.botId !== undefined && Number.isInteger(query.botId) && query.botId > 0
-        ? { botId: query.botId }
-        : {}),
-      ...(query.userId ? { userId: query.userId } : {}),
-      ...(q
-        ? {
-            OR: [
-              { message: { contains: q, mode: "insensitive" as const } },
-              { user: { name: { contains: q, mode: "insensitive" as const } } },
-            ],
-          }
-        : {}),
-    };
-    const logs = await prisma.activityLog.findMany({
-      ...(Object.keys(where).length > 0 ? { where } : {}),
-      orderBy: { createdAt: "desc" },
-      take: query.limit ?? 100,
-      include: logInclude,
-    });
-    return logs.map((log) => AdminUtils.serializeLog(log));
+  static listLogs(query: ListLogsQuery): Promise<AdminLog[]> {
+    return BotService.listLogs(adminActor, query);
   }
 }

@@ -2,6 +2,9 @@ import type { ListBotsParams, ListLogsParams, ListUsersParams } from "@/services
 
 export const queryKeys = {
   me: ["me"] as const,
+  meBots: (params?: ListBotsParams) => ["me", "bots", params ?? {}] as const,
+  meBot: (id: number) => ["me", "bots", id] as const,
+  meLogs: (params?: ListLogsParams) => ["me", "logs", params ?? {}] as const,
   admin: {
     all: ["admin"] as const,
     overview: ["admin", "overview"] as const,

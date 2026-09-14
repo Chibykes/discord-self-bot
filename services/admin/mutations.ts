@@ -54,7 +54,7 @@ export function useUpdateBot() {
   return useMutation({
     mutationFn: ({ id, ...input }: UpdateBotRequest & { id: number }) =>
       updateBot(id, input),
-    onSuccess: invalidate,
+    onSettled: invalidate,
   });
 }
 

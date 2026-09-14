@@ -60,7 +60,8 @@ export default function AdminBotsPage() {
   const bots = botsQuery.data?.bots ?? [];
   const owners = (usersQuery.data?.users ?? []).filter((user) => !user.disabled);
 
-  function changeStatus(id: number, action: BotStatusAction) {
+  function changeStatus(id: number, action: BotStatusAction | "pause") {
+    if (action === "pause") return;
     setStatus.mutate(
       { id, action },
       {

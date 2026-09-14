@@ -58,6 +58,30 @@ export class ClerkUsersService {
     });
   }
 
+  private static isMissingClerkUser(error: unknown) {
+    if (!error || typeof error !== "object") return false;
+    if ("status" in error && error.status === 404) return true;
+    if (!("errors" in error) || !Array.isArray(error.errors)) return false;
+    return error.errors.some(
+      (item) =>
+        item &&
+        typeof item === "object" &&
+        "code" in item &&
+        item.code === "resource_not_found",
+    );
+  }
+
+  private static async clerkUserExists(clerkId: string) {
+    try {
+      const client = await clerkClient();
+      await client.users.getUser(clerkId);
+      return true;
+    } catch (error) {
+      if (this.isMissingClerkUser(error)) return false;
+      throw error;
+    }
+  }
+
   static async upsertClerkUser(input: ClerkUserPayload): Promise<UserRecord> {
     const clerkId = input.clerkId.trim();
     if (!clerkId) throw new ClerkSyncError(422, "Clerk user id is required");
@@ -86,15 +110,29 @@ export class ClerkUsersService {
 
     const byEmail = await prisma.user.findUnique({ where: { email } });
     if (byEmail) {
-      if (byEmail.clerkId && byEmail.clerkId !== clerkId) {
+      const previousClerkId = byEmail.clerkId;
+      const stale =
+        previousClerkId != null &&
+        previousClerkId !== clerkId &&
+        !(await this.clerkUserExists(previousClerkId));
+      if (previousClerkId && previousClerkId !== clerkId && !stale) {
         throw new ClerkSyncError(409, "Email already linked to a different Clerk user");
       }
       const linked = await prisma.user.update({
         where: { id: byEmail.id },
-        data: { clerkId, name },
+        data: {
+          clerkId,
+          name,
+          ...(stale ? { disabled: false } : {}),
+        },
         include: userInclude,
       });
-      await this.writeLog(`User ${linked.name} linked to Clerk`, linked.id);
+      await this.writeLog(
+        stale
+          ? `User ${linked.name} relinked after the previous Clerk user was deleted`
+          : `User ${linked.name} linked to Clerk`,
+        linked.id,
+      );
       return linked;
     }
 

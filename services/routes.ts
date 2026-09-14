@@ -1,5 +1,13 @@
 const routes = {
   me: "/me",
+  meBots: {
+    bots: "/me/bots",
+    bot: (id: number | string) => `/me/bots/${id}`,
+    botStart: (id: number | string) => `/me/bots/${id}/start`,
+    botPause: (id: number | string) => `/me/bots/${id}/pause`,
+    botStop: (id: number | string) => `/me/bots/${id}/stop`,
+    logs: "/me/logs",
+  },
   admin: {
     overview: "/admin/overview",
     users: "/admin/users",
