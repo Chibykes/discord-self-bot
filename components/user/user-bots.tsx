@@ -1,10 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { Hashtag, People } from "iconsax-react";
-import { toast } from "sonner";
-import { ApiError } from "@/lib/api";
 import { BotControls, statusClass } from "@/components/admin/bot-controls";
+import {
+  TargetSpaceFields,
+  type TargetSpace,
+} from "@/components/bots/target-space";
+import {
+  TelegramFields,
+  telegramMissing,
+  telegramPayload,
+} from "@/components/bots/telegram-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,17 +29,27 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { ApiError } from "@/lib/api";
+import type { UserBotAction } from "@/services/me";
 import { useCreateMyBot, useSetMyBotStatus } from "@/services/me/mutations";
 import { useMe, useMyBots } from "@/services/me/queries";
-import type { UserBotAction } from "@/services/me";
+import { Element3, Hashtag, People, RowVertical } from "iconsax-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 const EXPIRY_PRESETS = [30, 60, 90] as const;
+const VIEW_KEY = "user-bots-view";
+
+type BotView = "table" | "cards";
 
 function expiryInDays(days: number) {
   const date = new Date();
   date.setDate(date.getDate() + days);
   const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+    date.getDate()
+  )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function errorMessage(error: unknown, fallback: string) {
@@ -43,7 +58,9 @@ function errorMessage(error: unknown, fallback: string) {
 
 export function UserBots() {
   const [query, setQuery] = useState("");
+  const [view, setView] = useState<BotView>("table");
   const [open, setOpen] = useState(false);
+  const [space, setSpace] = useState<TargetSpace>("server");
   const [guildId, setGuildId] = useState("");
   const [channelId, setChannelId] = useState("");
   const [discordToken, setDiscordToken] = useState("");
@@ -57,6 +74,18 @@ export function UserBots() {
   const botsQuery = useMyBots({ q: query.trim() || undefined });
   const createBot = useCreateMyBot();
   const setStatus = useSetMyBotStatus();
+  useEffect(() => {
+    const stored = window.localStorage.getItem(VIEW_KEY);
+    // Saved layout is only available after mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate view from localStorage
+    if (stored === "table" || stored === "cards") setView(stored);
+  }, []);
+
+  function switchView(next: BotView) {
+    setView(next);
+    window.localStorage.setItem(VIEW_KEY, next);
+  }
+
   const bots = botsQuery.data?.bots ?? [];
   const running = bots.filter((bot) => bot.status === "running").length;
 
@@ -68,10 +97,11 @@ export function UserBots() {
           toast.success(
             action === "pause"
               ? `Bot #${id} paused`
-              : `Bot #${id} marked ${result.bot.status}`,
+              : `Bot #${id} marked ${result.bot.status}`
           ),
-        onError: (error) => toast.error(errorMessage(error, "Could not update bot")),
-      },
+        onError: (error) =>
+          toast.error(errorMessage(error, "Could not update bot")),
+      }
     );
   }
 
@@ -80,8 +110,15 @@ export function UserBots() {
       toast.error("Discord token, notify method, and expiry are required");
       return;
     }
-    if (!guildId.trim() && !channelId.trim()) {
-      toast.error("Guild id or channel id is required");
+    const target = space === "server" ? guildId.trim() : channelId.trim();
+    if (!target) {
+      toast.error(
+        space === "server" ? "Guild id is required" : "Channel id is required"
+      );
+      return;
+    }
+    if (telegramMissing(notificationMethod, telegramBotToken, telegramChatId)) {
+      toast.error("Telegram bot token and chat id are required");
       return;
     }
     const expiry = new Date(expiresAt);
@@ -95,15 +132,16 @@ export function UserBots() {
         discordToken: discordToken.trim(),
         notificationMethod,
         expiresAt: expiry.toISOString(),
-        ...(channelId.trim() ? { channelId: channelId.trim() } : {}),
-        ...(guildId.trim() ? { guildId: guildId.trim() } : {}),
-        ...(telegramBotToken.trim()
-          ? { telegramBotToken: telegramBotToken.trim() }
-          : {}),
-        ...(telegramChatId.trim() ? { telegramChatId: telegramChatId.trim() } : {}),
+        ...(space === "channel" ? { channelId: target } : { guildId: target }),
+        ...telegramPayload(
+          notificationMethod,
+          telegramBotToken,
+          telegramChatId
+        ),
       },
       {
         onSuccess: (result) => {
+          setSpace("server");
           setGuildId("");
           setChannelId("");
           setDiscordToken("");
@@ -118,7 +156,7 @@ export function UserBots() {
           setOpen(false);
           toast.error(errorMessage(error, "Could not create bot"));
         },
-      },
+      }
     );
   }
 
@@ -143,20 +181,59 @@ export function UserBots() {
             className="sm:w-64"
             aria-label="Search bots"
           />
+          <div
+            className="flex border border-border"
+            role="group"
+            aria-label="Bot layout"
+          >
+            <button
+              type="button"
+              aria-pressed={view === "table"}
+              aria-label="Table view"
+              title="Table"
+              onClick={() => switchView("table")}
+              className={`inline-flex size-10 items-center justify-center ${
+                view === "table"
+                  ? "bg-[var(--accent-brand)] text-white"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <RowVertical size={16} color="currentColor" aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-pressed={view === "cards"}
+              aria-label="Card view"
+              title="Cards"
+              onClick={() => switchView("cards")}
+              className={`inline-flex size-10 items-center justify-center ${
+                view === "cards"
+                  ? "bg-[var(--accent-brand)] text-white"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Element3 size={16} color="currentColor" aria-hidden />
+            </button>
+          </div>
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button disabled={locked}>New bot</Button>
             </SheetTrigger>
             <SheetContent className="overflow-y-auto rounded-none border-border bg-[var(--surface)] sm:max-w-md">
               <SheetHeader>
-                <SheetTitle className="font-display text-2xl">CREATE BOT</SheetTitle>
+                <SheetTitle className="font-display text-2xl">
+                  CREATE BOT
+                </SheetTitle>
                 <SheetDescription>
                   This client is attached to your account and starts on create.
                 </SheetDescription>
               </SheetHeader>
               <div className="grid gap-4 px-4">
                 <div className="space-y-2">
-                  <Label htmlFor="discordToken" className="text-xs tracking-wider uppercase">
+                  <Label
+                    htmlFor="discordToken"
+                    className="text-xs tracking-wider uppercase"
+                  >
                     Discord token
                   </Label>
                   <Input
@@ -168,36 +245,25 @@ export function UserBots() {
                     autoComplete="off"
                   />
                 </div>
+                <TargetSpaceFields
+                  space={space}
+                  onSpaceChange={setSpace}
+                  guildId={guildId}
+                  onGuildIdChange={setGuildId}
+                  channelId={channelId}
+                  onChannelIdChange={setChannelId}
+                />
                 <div className="space-y-2">
-                  <Label htmlFor="guildId" className="text-xs tracking-wider uppercase">
-                    Guild ID
-                  </Label>
-                  <p className="text-[10px] text-muted-foreground">
-                    Guild or channel. One is required.
-                  </p>
-                  <Input
-                    id="guildId"
-                    value={guildId}
-                    onChange={(e) => setGuildId(e.target.value)}
-                    className="font-mono"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="channelId" className="text-xs tracking-wider uppercase">
-                    Channel ID
-                  </Label>
-                  <Input
-                    id="channelId"
-                    value={channelId}
-                    onChange={(e) => setChannelId(e.target.value)}
-                    className="font-mono"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="method" className="text-xs tracking-wider uppercase">
+                  <Label
+                    htmlFor="method"
+                    className="text-xs tracking-wider uppercase"
+                  >
                     Notify via
                   </Label>
-                  <Select value={notificationMethod} onValueChange={setNotificationMethod}>
+                  <Select
+                    value={notificationMethod}
+                    onValueChange={setNotificationMethod}
+                  >
                     <SelectTrigger id="method" className="w-full rounded-none">
                       <SelectValue />
                     </SelectTrigger>
@@ -207,34 +273,18 @@ export function UserBots() {
                     </SelectContent>
                   </Select>
                 </div>
+                <TelegramFields
+                  method={notificationMethod}
+                  token={telegramBotToken}
+                  onTokenChange={setTelegramBotToken}
+                  chatId={telegramChatId}
+                  onChatIdChange={setTelegramChatId}
+                />
                 <div className="space-y-2">
-                  <Label htmlFor="telegramToken" className="text-xs tracking-wider uppercase">
-                    Telegram bot token
-                  </Label>
-                  <p className="text-[10px] text-muted-foreground">Optional</p>
-                  <Input
-                    id="telegramToken"
-                    type="password"
-                    value={telegramBotToken}
-                    onChange={(e) => setTelegramBotToken(e.target.value)}
-                    className="font-mono"
-                    autoComplete="off"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="telegramChat" className="text-xs tracking-wider uppercase">
-                    Telegram chat ID
-                  </Label>
-                  <p className="text-[10px] text-muted-foreground">Optional</p>
-                  <Input
-                    id="telegramChat"
-                    value={telegramChatId}
-                    onChange={(e) => setTelegramChatId(e.target.value)}
-                    className="font-mono"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="expiresAt" className="text-xs tracking-wider uppercase">
+                  <Label
+                    htmlFor="expiresAt"
+                    className="text-xs tracking-wider uppercase"
+                  >
                     Expires
                   </Label>
                   <div className="flex gap-2">
@@ -280,58 +330,165 @@ export function UserBots() {
         </p>
       ) : null}
 
-      <div className="border border-border bg-[var(--surface)]">
-        <div className="hidden grid-cols-[4rem_1.2fr_1fr_7rem_8rem] gap-4 border-b border-border px-5 py-3 text-[10px] tracking-wider text-muted-foreground uppercase lg:grid">
-          <span>ID</span>
-          <span>Discord</span>
-          <span>Guild / channel</span>
-          <span>Status</span>
-          <span className="text-right">Control</span>
-        </div>
-        {bots.map((bot) => (
-          <div
-            key={bot.id}
-            className="grid gap-3 border-b border-border px-5 py-4 last:border-0 lg:grid-cols-[4rem_1.2fr_1fr_7rem_8rem] lg:items-center"
-          >
-            <p className="font-mono text-sm text-[var(--accent-brand)]">#{bot.id}</p>
-            <div>
-              <p>{bot.discordDisplayName || bot.discordUsername || "Not connected"}</p>
-              <p className="font-mono text-[11px] text-muted-foreground">
-                {bot.discordUsername ? `@${bot.discordUsername}` : "Waiting for login"}
-              </p>
-            </div>
-            <p className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
-              {bot.guildId ? (
-                <People size={14} color="currentColor" aria-label="Guild" />
-              ) : bot.channelId ? (
-                <Hashtag size={14} color="currentColor" aria-label="Channel" />
-              ) : null}
-              <span>{bot.guildId || bot.channelId || "—"}</span>
-            </p>
-            <p className={`text-xs tracking-wider uppercase ${statusClass(bot.status)}`}>
-              {bot.status}
-            </p>
-            <BotControls
-              id={bot.id}
-              status={bot.status}
-              scope="user"
-              manageHref={`/dashboard/bots/${bot.id}`}
-              pending={locked || (setStatus.isPending && setStatus.variables?.id === bot.id)}
-              onAction={(id, action) => changeStatus(id, action as UserBotAction)}
-            />
+      {botsQuery.isPending ? (
+        <p className="border border-border bg-[var(--surface)] px-5 py-10 text-center text-sm text-muted-foreground">
+          Loading bots.
+        </p>
+      ) : null}
+      {!botsQuery.isPending && bots.length === 0 ? (
+        <p className="border border-border bg-[var(--surface)] px-5 py-10 text-center text-sm text-muted-foreground">
+          No bots yet.
+        </p>
+      ) : null}
+
+      {!botsQuery.isPending && bots.length > 0 && view === "table" ? (
+        <div className="border border-border bg-[var(--surface)]">
+          <div className="hidden grid-cols-[4rem_1.2fr_1fr_7rem_8rem] gap-4 border-b border-border px-5 py-3 text-[10px] tracking-wider text-muted-foreground uppercase lg:grid">
+            <span>ID</span>
+            <span>Discord</span>
+            <span>Guild / channel</span>
+            <span>Status</span>
+            <span className="text-right">Control</span>
           </div>
-        ))}
-        {botsQuery.isPending ? (
-          <p className="px-5 py-10 text-center text-sm text-muted-foreground">
-            Loading bots.
-          </p>
-        ) : null}
-        {!botsQuery.isPending && bots.length === 0 ? (
-          <p className="px-5 py-10 text-center text-sm text-muted-foreground">
-            No bots yet.
-          </p>
-        ) : null}
-      </div>
+          {bots.map((bot) => (
+            <div
+              key={bot.id}
+              className="grid gap-3 border-b border-border px-5 py-4 last:border-0 lg:grid-cols-[4rem_1.2fr_1fr_7rem_8rem] lg:items-center"
+            >
+              <p className="font-mono text-sm text-[var(--accent-brand)]">
+                #{bot.id}
+              </p>
+              <div>
+                <p>
+                  {bot.discordDisplayName ||
+                    bot.discordUsername ||
+                    "Not connected"}
+                </p>
+                <p className="font-mono text-[11px] text-muted-foreground">
+                  {bot.discordUsername
+                    ? `@${bot.discordUsername}`
+                    : "Waiting for login"}
+                </p>
+              </div>
+              <p className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
+                {bot.guildId ? (
+                  <People size={14} color="currentColor" aria-label="Guild" />
+                ) : bot.channelId ? (
+                  <Hashtag
+                    size={14}
+                    color="currentColor"
+                    aria-label="Channel"
+                  />
+                ) : null}
+                <span>{bot.guildId || bot.channelId || "—"}</span>
+              </p>
+              <p
+                className={`text-xs tracking-wider uppercase ${statusClass(
+                  bot.status
+                )}`}
+              >
+                {bot.status}
+              </p>
+              <BotControls
+                id={bot.id}
+                status={bot.status}
+                scope="user"
+                manageHref={`/dashboard/bots/${bot.id}`}
+                pending={
+                  locked ||
+                  (setStatus.isPending && setStatus.variables?.id === bot.id)
+                }
+                onAction={(id, action) =>
+                  changeStatus(id, action as UserBotAction)
+                }
+              />
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {!botsQuery.isPending && bots.length > 0 && view === "cards" ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          {bots.map((bot) => (
+            <article
+              key={bot.id}
+              className="flex border border-border bg-[var(--surface)]"
+            >
+              <img
+                src="/images/bot.png"
+                alt=""
+                className="h-44 w-40 shrink-0 object-contain p-2"
+              />
+              <div className="flex min-w-0 flex-1 flex-col justify-between gap-4 p-4">
+                <div className="min-w-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="font-mono text-xs text-[var(--accent-brand)]">
+                      #{bot.id}
+                    </p>
+                    <p
+                      className={`text-[10px] tracking-wider uppercase ${statusClass(
+                        bot.status
+                      )}`}
+                    >
+                      {bot.status}
+                    </p>
+                  </div>
+                  <h2 className="mt-2 truncate text-lg leading-tight">
+                    {bot.discordDisplayName ||
+                      bot.discordUsername ||
+                      "Not connected"}
+                  </h2>
+                  <p className="truncate font-mono text-[11px] text-muted-foreground">
+                    {bot.discordUsername
+                      ? `@${bot.discordUsername}`
+                      : "Waiting for login"}
+                  </p>
+                  <p className="mt-3 flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
+                    {bot.guildId ? (
+                      <People
+                        size={14}
+                        color="currentColor"
+                        aria-label="Guild"
+                      />
+                    ) : bot.channelId ? (
+                      <Hashtag
+                        size={14}
+                        color="currentColor"
+                        aria-label="Channel"
+                      />
+                    ) : null}
+                    <span className="truncate">
+                      {bot.guildId || bot.channelId || "—"}
+                    </span>
+                  </p>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <BotControls
+                    id={bot.id}
+                    status={bot.status}
+                    scope="user"
+                    showManage={false}
+                    pending={
+                      locked ||
+                      (setStatus.isPending &&
+                        setStatus.variables?.id === bot.id)
+                    }
+                    onAction={(id, action) =>
+                      changeStatus(id, action as UserBotAction)
+                    }
+                  />
+                  <Link
+                    href={`/dashboard/bots/${bot.id}`}
+                    className="text-xs tracking-wider uppercase hover:text-[var(--accent-brand)]"
+                  >
+                    View
+                  </Link>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

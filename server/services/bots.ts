@@ -130,6 +130,9 @@ export class BotService {
 
     const telegramBotToken = input.telegramBotToken?.trim() ?? "";
     const telegramChatId = input.telegramChatId?.trim() ?? "";
+    if (method === NotificationMethod.telegram && (!telegramBotToken || !telegramChatId)) {
+      throw new AdminServiceError(400, "telegramBotToken and telegramChatId are required");
+    }
 
     const bot = await prisma.bot.create({
       data: {
@@ -235,6 +238,18 @@ export class BotService {
       userId = user.id;
     }
 
+    const telegramBotToken =
+      input.telegramBotToken !== undefined
+        ? input.telegramBotToken.trim()
+        : (existing.telegramBotToken ?? "");
+    const telegramChatId =
+      input.telegramChatId !== undefined
+        ? input.telegramChatId.trim()
+        : (existing.telegramChatId ?? "");
+    if (method === NotificationMethod.telegram && (!telegramBotToken || !telegramChatId)) {
+      throw new AdminServiceError(400, "telegramBotToken and telegramChatId are required");
+    }
+
     const discordToken = input.discordToken?.trim() ?? "";
     const bot = await prisma.bot.update({
       where: { id },
@@ -247,10 +262,10 @@ export class BotService {
         discordChannelId: discordChannelId || null,
         ...(discordToken ? { discordToken } : {}),
         ...(input.telegramBotToken !== undefined
-          ? { telegramBotToken: input.telegramBotToken.trim() || null }
+          ? { telegramBotToken: telegramBotToken || null }
           : {}),
         ...(input.telegramChatId !== undefined
-          ? { telegramChatId: input.telegramChatId.trim() || null }
+          ? { telegramChatId: telegramChatId || null }
           : {}),
       },
     });

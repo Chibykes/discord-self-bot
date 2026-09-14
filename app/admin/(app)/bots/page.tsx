@@ -24,6 +24,12 @@ import {
 } from "@/components/ui/sheet";
 import { Hashtag, People } from "iconsax-react";
 import { BotControls, statusClass } from "@/components/admin/bot-controls";
+import { TargetSpaceFields, type TargetSpace } from "@/components/bots/target-space";
+import {
+  TelegramFields,
+  telegramMissing,
+  telegramPayload,
+} from "@/components/bots/telegram-fields";
 import { useCreateBot, useSetBotStatus } from "@/services/admin/mutations";
 import { useAdminBots, useAdminUsers } from "@/services/admin/queries";
 import type { BotStatusAction } from "@/services/admin/types";
@@ -45,6 +51,7 @@ export default function AdminBotsPage() {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [ownerId, setOwnerId] = useState("system");
+  const [space, setSpace] = useState<TargetSpace>("server");
   const [guildId, setGuildId] = useState("");
   const [channelId, setChannelId] = useState("");
   const [discordToken, setDiscordToken] = useState("");
@@ -81,8 +88,14 @@ export default function AdminBotsPage() {
       toast.error("Discord token, notify method, and expiry are required");
       return;
     }
-    if (!guildId.trim() && !channelId.trim()) {
-      toast.error("Guild id or channel id is required");
+    const target = space === "server" ? guildId.trim() : channelId.trim();
+    if (!target) {
+      toast.error(space === "server" ? "Guild id is required" : "Channel id is required");
+      return;
+    }
+
+    if (telegramMissing(notificationMethod, telegramBotToken, telegramChatId)) {
+      toast.error("Telegram bot token and chat id are required");
       return;
     }
 
@@ -98,16 +111,13 @@ export default function AdminBotsPage() {
         discordToken: discordToken.trim(),
         notificationMethod,
         expiresAt: expiry.toISOString(),
-        ...(channelId.trim() ? { channelId: channelId.trim() } : {}),
-        ...(guildId.trim() ? { guildId: guildId.trim() } : {}),
-        ...(telegramBotToken.trim()
-          ? { telegramBotToken: telegramBotToken.trim() }
-          : {}),
-        ...(telegramChatId.trim() ? { telegramChatId: telegramChatId.trim() } : {}),
+        ...(space === "channel" ? { channelId: target } : { guildId: target }),
+        ...telegramPayload(notificationMethod, telegramBotToken, telegramChatId),
         ...(expiry ? { expiresAt: expiry.toISOString() } : {}),
       },
       {
         onSuccess: (result) => {
+          setSpace("server");
           setGuildId("");
           setChannelId("");
           setDiscordToken("");
@@ -190,31 +200,14 @@ export default function AdminBotsPage() {
                     autoComplete="off"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="guildId" className="text-xs tracking-wider uppercase">
-                    Guild ID
-                  </Label>
-                  <p className="text-[10px] text-muted-foreground">
-                    Guild or channel. One is required.
-                  </p>
-                  <Input
-                    id="guildId"
-                    value={guildId}
-                    onChange={(e) => setGuildId(e.target.value)}
-                    className="font-mono"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="channelId" className="text-xs tracking-wider uppercase">
-                    Channel ID
-                  </Label>
-                  <Input
-                    id="channelId"
-                    value={channelId}
-                    onChange={(e) => setChannelId(e.target.value)}
-                    className="font-mono"
-                  />
-                </div>
+                <TargetSpaceFields
+                  space={space}
+                  onSpaceChange={setSpace}
+                  guildId={guildId}
+                  onGuildIdChange={setGuildId}
+                  channelId={channelId}
+                  onChannelIdChange={setChannelId}
+                />
                 <div className="space-y-2">
                   <Label htmlFor="method" className="text-xs tracking-wider uppercase">
                     Notify via
@@ -229,32 +222,13 @@ export default function AdminBotsPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="telegramToken" className="text-xs tracking-wider uppercase">
-                    Telegram bot token
-                  </Label>
-                  <p className="text-[10px] text-muted-foreground">Optional</p>
-                  <Input
-                    id="telegramToken"
-                    type="password"
-                    value={telegramBotToken}
-                    onChange={(e) => setTelegramBotToken(e.target.value)}
-                    className="font-mono"
-                    autoComplete="off"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="telegramChat" className="text-xs tracking-wider uppercase">
-                    Telegram chat ID
-                  </Label>
-                  <p className="text-[10px] text-muted-foreground">Optional</p>
-                  <Input
-                    id="telegramChat"
-                    value={telegramChatId}
-                    onChange={(e) => setTelegramChatId(e.target.value)}
-                    className="font-mono"
-                  />
-                </div>
+                <TelegramFields
+                  method={notificationMethod}
+                  token={telegramBotToken}
+                  onTokenChange={setTelegramBotToken}
+                  chatId={telegramChatId}
+                  onChatIdChange={setTelegramChatId}
+                />
                 <div className="space-y-2">
                   <Label htmlFor="expiresAt" className="text-xs tracking-wider uppercase">
                     Expires
