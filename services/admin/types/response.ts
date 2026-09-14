@@ -5,6 +5,7 @@ export type AdminUser = {
   clerkId: string | null;
   isSystem: boolean;
   disabled: boolean;
+  creditBalance: number;
   botCount: number;
   createdAt: string;
 };
@@ -21,6 +22,7 @@ export type AdminBot = {
   status: string;
   notificationMethod: string;
   expiresAt: string | null;
+  autoRenew: boolean;
   isActive: boolean;
   createdAt: string;
 };
@@ -77,4 +79,80 @@ export type LogsResponse = {
 
 export type MeResponse = {
   user: AdminUser;
+};
+
+export type WalletLedgerEntry = {
+  id: string;
+  amount: number;
+  balanceAfter: number;
+  type: string;
+  reference: string | null;
+  botId: number | null;
+  meta: unknown;
+  createdAt: string;
+};
+
+export type WalletResponse = {
+  balance: number;
+  ledger: WalletLedgerEntry[];
+};
+
+export type BotPrice = {
+  id: string;
+  creditsPerPeriod: number;
+  periodDays: number;
+  updatedAt: string;
+};
+
+export type CurrencyRate = {
+  code: string;
+  creditsPerUnit: number;
+  isActive?: boolean;
+  updatedAt?: string;
+};
+
+export type DepositMethod = {
+  id: string;
+  name: string;
+  provider: string;
+  fiatCode: string;
+  config: Record<string, unknown>;
+  isEnabled?: boolean;
+  sortOrder?: number;
+  updatedAt?: string;
+};
+
+export type BillingResponse = {
+  balance: number;
+  botPrice: BotPrice;
+  rates: CurrencyRate[];
+  depositMethods: DepositMethod[];
+};
+
+export type DepositInit = {
+  depositId: string;
+  reference: string;
+  authorizationUrl: string;
+  accessCode: string;
+  fiatAmount: number;
+  creditsAmount: number;
+  fiatCode: string;
+  publicKey: string;
+};
+
+export type AdminDeposit = {
+  id: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  methodId: string;
+  methodName: string;
+  provider: string;
+  fiatCode: string;
+  fiatAmount: number;
+  creditsAmount: number;
+  status: string;
+  providerReference: string;
+  createdAt: string;
+  updatedAt: string;
 };

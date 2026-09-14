@@ -1,10 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   createMyBot,
+  createMyDeposit,
   pauseMyBot,
+  renewMyBot,
   startMyBot,
   stopMyBot,
   updateMyBot,
+  verifyMyDeposit,
   type UserBotAction,
 } from "@/services/me";
 import type { CreateBotRequest, UpdateBotRequest } from "@/services/admin/types";
@@ -16,6 +19,31 @@ function useMeInvalidator() {
     queryClient.invalidateQueries({
       predicate: (query) => query.queryKey[0] === "me",
     });
+}
+
+export function useCreateMyDeposit() {
+  const invalidate = useMeInvalidator();
+  return useMutation({
+    mutationFn: (input: { methodId: string; fiatAmount: number }) =>
+      createMyDeposit(input),
+    onSettled: invalidate,
+  });
+}
+
+export function useVerifyMyDeposit() {
+  const invalidate = useMeInvalidator();
+  return useMutation({
+    mutationFn: (input: { reference: string }) => verifyMyDeposit(input),
+    onSettled: invalidate,
+  });
+}
+
+export function useRenewMyBot() {
+  const invalidate = useMeInvalidator();
+  return useMutation({
+    mutationFn: (id: number) => renewMyBot(id),
+    onSettled: invalidate,
+  });
 }
 
 export function useCreateMyBot() {

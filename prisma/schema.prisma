@@ -24,17 +24,38 @@ enum LogLevel {
   error
 }
 
+enum WalletLedgerType {
+  deposit
+  bot_create
+  bot_renew
+  admin_adjust
+  refund
+}
+
+enum DepositStatus {
+  pending
+  success
+  failed
+}
+
+enum DepositProvider {
+  paystack
+}
+
 model User {
-  id        String   @id @default(cuid())
-  name      String
-  email     String   @unique
-  clerkId   String?  @unique @map("clerk_id")
-  isSystem  Boolean  @default(false) @map("is_system")
-  disabled  Boolean  @default(false)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-  bots      Bot[]
-  logs      ActivityLog[]
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  clerkId       String?        @unique @map("clerk_id")
+  isSystem      Boolean        @default(false) @map("is_system")
+  disabled      Boolean        @default(false)
+  creditBalance Int            @default(0) @map("credit_balance")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  bots          Bot[]
+  logs          ActivityLog[]
+  walletLedger  WalletLedger[]
+  deposits      Deposit[]
 
   @@map("users")
 }
@@ -55,10 +76,12 @@ model Bot {
   preferredNotificationMethod NotificationMethod  @default(discord) @map("preferred_notification_method")
   status                      BotStatus           @default(stopped)
   expiresAt                   DateTime?           @map("expires_at")
+  autoRenew                   Boolean             @default(true) @map("auto_renew")
   isActive                    Boolean             @default(true) @map("is_active")
   createdAt                   DateTime            @default(now()) @map("created_at")
   updatedAt                   DateTime            @updatedAt @map("updated_at")
   logs                        ActivityLog[]
+  walletLedger                WalletLedger[]
 
   @@index([owner])
   @@index([userId])
@@ -66,6 +89,7 @@ model Bot {
   @@index([discordUsername])
   @@index([isActive])
   @@index([status])
+  @@index([expiresAt])
   @@map("bots")
 }
 
@@ -83,4 +107,79 @@ model ActivityLog {
   @@index([level])
   @@index([botId])
   @@map("activity_logs")
+}
+
+model WalletLedger {
+  id           String           @id @default(cuid())
+  userId       String           @map("user_id")
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount       Int
+  balanceAfter Int              @map("balance_after")
+  type         WalletLedgerType
+  reference    String?          @unique
+  botId        Int?             @map("bot_id")
+  bot          Bot?             @relation(fields: [botId], references: [id], onDelete: SetNull)
+  meta         Json?
+  createdAt    DateTime         @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([type])
+  @@map("wallet_ledger")
+}
+
+model CurrencyRate {
+  code            String   @id
+  creditsPerUnit  Float    @map("credits_per_unit")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("currency_rates")
+}
+
+model DepositMethod {
+  id        String          @id @default(cuid())
+  name      String
+  provider  DepositProvider
+  fiatCode  String          @map("fiat_code")
+  config    Json?
+  isEnabled Boolean         @default(true) @map("is_enabled")
+  sortOrder Int             @default(0) @map("sort_order")
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+  deposits  Deposit[]
+
+  @@index([isEnabled])
+  @@map("deposit_methods")
+}
+
+model Deposit {
+  id                String         @id @default(cuid())
+  userId            String         @map("user_id")
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  methodId          String         @map("method_id")
+  method            DepositMethod  @relation(fields: [methodId], references: [id], onDelete: Restrict)
+  fiatCode          String         @map("fiat_code")
+  fiatAmount        Float          @map("fiat_amount")
+  creditsAmount     Int            @map("credits_amount")
+  status            DepositStatus  @default(pending)
+  providerReference String         @unique @map("provider_reference")
+  rawPayload        Json?          @map("raw_payload")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("deposits")
+}
+
+model BotPrice {
+  id               String   @id @default("spinup")
+  creditsPerPeriod Int      @map("credits_per_period")
+  periodDays       Int      @map("period_days")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@map("bot_prices")
 }

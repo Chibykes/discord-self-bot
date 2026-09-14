@@ -1,15 +1,18 @@
 import { api } from "@/lib/api";
 import type { ApiSuccess } from "@/server/types/http";
 import type {
+  BillingResponse,
   BotDetailResponse,
   BotResponse,
   BotsResponse,
   CreateBotRequest,
+  DepositInit,
   ListBotsParams,
   ListLogsParams,
   LogsResponse,
   MeResponse,
   UpdateBotRequest,
+  WalletResponse,
 } from "@/services/admin/types";
 import routes from "@/services/routes";
 
@@ -17,6 +20,47 @@ export type UserBotAction = "start" | "pause" | "stop";
 
 export async function getMe() {
   const response = await api.get<ApiSuccess<MeResponse>>(routes.me);
+  return response.data.data;
+}
+
+export async function getMyWallet() {
+  const response = await api.get<ApiSuccess<WalletResponse>>(routes.meWallet);
+  return response.data.data;
+}
+
+export async function getMyBilling() {
+  const response = await api.get<ApiSuccess<BillingResponse>>(routes.meBilling);
+  return response.data.data;
+}
+
+export async function createMyDeposit(input: { methodId: string; fiatAmount: number }) {
+  const response = await api.post<ApiSuccess<{ deposit: DepositInit }>>(
+    routes.meDeposits,
+    input,
+  );
+  return response.data.data;
+}
+
+export async function verifyMyDeposit(input: { reference: string }) {
+  const response = await api.post<
+    ApiSuccess<{
+      deposit: {
+        ok: true;
+        status: "success";
+        credited: number;
+        reference: string;
+        balance: number;
+        alreadyCredited: boolean;
+      };
+    }>
+  >(routes.meDepositsVerify, input);
+  return response.data.data;
+}
+
+export async function renewMyBot(id: number) {
+  const response = await api.post<ApiSuccess<BotDetailResponse>>(
+    routes.meBots.botRenew(id),
+  );
   return response.data.data;
 }
 

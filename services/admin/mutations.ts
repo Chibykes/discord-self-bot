@@ -1,14 +1,22 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  adjustUserBalance,
   createBot,
+  createDepositMethod,
   createUser,
+  deleteBillingRate,
   deleteBot,
+  deleteDepositMethod,
   disableBot,
   enableBot,
   startBot,
   stopBot,
+  updateBillingRate,
   updateBot,
+  updateBotPrice,
+  updateDepositMethod,
   updateUser,
+  upsertBillingRate,
 } from "@/services/admin";
 import queryKeys from "@/services/query-keys";
 import type {
@@ -75,6 +83,98 @@ export function useDeleteBot() {
   const invalidate = useAdminInvalidator();
   return useMutation({
     mutationFn: (id: number) => deleteBot(id),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpsertBillingRate() {
+  const invalidate = useAdminInvalidator();
+  return useMutation({
+    mutationFn: (input: {
+      code: string;
+      creditsPerUnit: number;
+      isActive?: boolean;
+    }) => upsertBillingRate(input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateBillingRate() {
+  const invalidate = useAdminInvalidator();
+  return useMutation({
+    mutationFn: ({
+      code,
+      ...input
+    }: {
+      code: string;
+      creditsPerUnit?: number;
+      isActive?: boolean;
+    }) => updateBillingRate(code, input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteBillingRate() {
+  const invalidate = useAdminInvalidator();
+  return useMutation({
+    mutationFn: (code: string) => deleteBillingRate(code),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCreateDepositMethod() {
+  const invalidate = useAdminInvalidator();
+  return useMutation({
+    mutationFn: (input: {
+      name: string;
+      provider?: string;
+      fiatCode: string;
+      isEnabled?: boolean;
+      sortOrder?: number;
+    }) => createDepositMethod(input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateDepositMethod() {
+  const invalidate = useAdminInvalidator();
+  return useMutation({
+    mutationFn: ({
+      id,
+      ...input
+    }: {
+      id: string;
+      name?: string;
+      fiatCode?: string;
+      isEnabled?: boolean;
+      sortOrder?: number;
+    }) => updateDepositMethod(id, input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteDepositMethod() {
+  const invalidate = useAdminInvalidator();
+  return useMutation({
+    mutationFn: (id: string) => deleteDepositMethod(id),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateBotPrice() {
+  const invalidate = useAdminInvalidator();
+  return useMutation({
+    mutationFn: (input: { creditsPerPeriod?: number; periodDays?: number }) =>
+      updateBotPrice(input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useAdjustUserBalance() {
+  const invalidate = useAdminInvalidator();
+  return useMutation({
+    mutationFn: (input: { userId: string; amount: number; note?: string }) =>
+      adjustUserBalance(input),
     onSuccess: invalidate,
   });
 }

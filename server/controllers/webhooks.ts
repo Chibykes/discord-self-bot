@@ -6,6 +6,8 @@ import {
   ClerkSyncError,
   ClerkUsersService,
 } from "@/server/services/clerk-users";
+import { PaystackService } from "@/server/services/paystack";
+import { AdminServiceError } from "@/server/types";
 import { HttpResponse } from "@/server/utils/http";
 import { AppLogger } from "@/server/utils/logger";
 
@@ -80,6 +82,21 @@ export class WebhookController {
 
       AppLogger.error("Clerk webhook sync failed", { type: evt.type, error });
       return HttpResponse.error(500, "Webhook sync failed");
+    }
+  }
+
+  static async paystack(req: NextRequest) {
+    const rawBody = await req.text();
+    const signature = req.headers.get("x-paystack-signature");
+    try {
+      const result = await PaystackService.handleWebhook(rawBody, signature);
+      return HttpResponse.json(200, result);
+    } catch (error) {
+      if (error instanceof AdminServiceError) {
+        return HttpResponse.error(error.status, error.message);
+      }
+      AppLogger.error("Paystack webhook failed", { error });
+      return HttpResponse.error(500, "Webhook processing failed");
     }
   }
 }

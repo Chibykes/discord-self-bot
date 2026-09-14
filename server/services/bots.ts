@@ -2,6 +2,7 @@ import "server-only";
 
 import { BotStatus, LogLevel, NotificationMethod } from "@/generated/prisma/enums";
 import prisma from "@/server/lib/prisma";
+import { BillingService } from "@/server/services/billing";
 import { BotRuntime } from "@/server/services/bot-runtime";
 import { SystemUser } from "@/server/services/system-user";
 import {
@@ -59,6 +60,12 @@ export class BotService {
     return bot;
   }
 
+  private static assertNotExpired(expiresAt: Date | null) {
+    if (expiresAt && expiresAt.getTime() <= Date.now()) {
+      throw new AdminServiceError(402, "Bot subscription expired");
+    }
+  }
+
   static async list(actor: BotActor, query: ListBotsQuery): Promise<AdminBot[]> {
     const q = query.q?.trim() ?? "";
     const status = query.status?.trim() ?? "";
@@ -108,9 +115,6 @@ export class BotService {
     if (!method || !(method in NotificationMethod)) {
       throw new AdminServiceError(400, "notificationMethod is required");
     }
-    if (!input.expiresAt?.trim()) {
-      throw new AdminServiceError(400, "expiresAt is required");
-    }
 
     const user = userId
       ? await prisma.user.findUnique({ where: { id: userId } })
@@ -123,9 +127,21 @@ export class BotService {
       throw new AdminServiceError(403, "Cannot create a bot for another user");
     }
 
-    const expiresAt = new Date(input.expiresAt);
-    if (Number.isNaN(expiresAt.getTime())) {
-      throw new AdminServiceError(400, "expiresAt is invalid");
+    let expiresAt: Date;
+    let periods: number | null = null;
+
+    if (actor.role === "user") {
+      periods = BillingService.parsePeriods(input.periods);
+      const price = await BillingService.getBotPrice();
+      expiresAt = BillingService.expiresAtFromPeriods(periods, price.periodDays);
+    } else {
+      if (!input.expiresAt?.trim()) {
+        throw new AdminServiceError(400, "expiresAt is required");
+      }
+      expiresAt = new Date(input.expiresAt);
+      if (Number.isNaN(expiresAt.getTime())) {
+        throw new AdminServiceError(400, "expiresAt is invalid");
+      }
     }
 
     const telegramBotToken = input.telegramBotToken?.trim() ?? "";
@@ -134,25 +150,40 @@ export class BotService {
       throw new AdminServiceError(400, "telegramBotToken and telegramChatId are required");
     }
 
-    const bot = await prisma.bot.create({
-      data: {
-        owner: user.name,
-        userId: user.id,
-        discordToken,
-        preferredNotificationMethod: method as NotificationMethod,
-        status: BotStatus.stopped,
-        isActive: false,
-        expiresAt,
-        ...(discordChannelId ? { discordChannelId } : {}),
-        ...(guildId ? { guildId } : {}),
-        ...(telegramBotToken ? { telegramBotToken } : {}),
-        ...(telegramChatId ? { telegramChatId } : {}),
-      },
+    const autoRenew =
+      typeof input.autoRenew === "boolean" ? input.autoRenew : true;
+
+    const bot = await prisma.$transaction(async (tx) => {
+      const created = await tx.bot.create({
+        data: {
+          owner: user.name,
+          userId: user.id,
+          discordToken,
+          preferredNotificationMethod: method as NotificationMethod,
+          status: BotStatus.stopped,
+          isActive: false,
+          expiresAt,
+          autoRenew,
+          ...(discordChannelId ? { discordChannelId } : {}),
+          ...(guildId ? { guildId } : {}),
+          ...(telegramBotToken ? { telegramBotToken } : {}),
+          ...(telegramChatId ? { telegramChatId } : {}),
+        },
+      });
+
+      if (actor.role === "user" && periods !== null) {
+        await BillingService.chargeBotCreate(user.id, created.id, periods, tx);
+      }
+
+      return created;
     });
 
     await this.writeLog({
       level: LogLevel.info,
-      message: `Bot #${bot.id} created for ${user.name}`,
+      message:
+        actor.role === "user" && periods !== null
+          ? `Bot #${bot.id} created for ${user.name} (${periods} period(s))`
+          : `Bot #${bot.id} created for ${user.name}`,
       botId: bot.id,
       userId: user.id,
     });
@@ -214,13 +245,18 @@ export class BotService {
       throw new AdminServiceError(400, "guildId or channelId is required");
     }
 
-    const expiresRaw = input.expiresAt?.trim() ?? "";
-    if (!expiresRaw) {
-      throw new AdminServiceError(400, "expiresAt is required");
-    }
-    const expiresAt = new Date(expiresRaw);
-    if (Number.isNaN(expiresAt.getTime())) {
-      throw new AdminServiceError(400, "expiresAt is invalid");
+    let expiresAt = existing.expiresAt;
+    if (actor.role === "admin" && input.expiresAt !== undefined) {
+      const expiresRaw = input.expiresAt.trim();
+      if (!expiresRaw) {
+        throw new AdminServiceError(400, "expiresAt is required");
+      }
+      expiresAt = new Date(expiresRaw);
+      if (Number.isNaN(expiresAt.getTime())) {
+        throw new AdminServiceError(400, "expiresAt is invalid");
+      }
+    } else if (actor.role === "user" && input.expiresAt !== undefined) {
+      throw new AdminServiceError(403, "Users cannot change expiresAt; use renew");
     }
 
     let owner = existing.owner;
@@ -251,6 +287,15 @@ export class BotService {
     }
 
     const discordToken = input.discordToken?.trim() ?? "";
+    const configChanged =
+      actor.role === "admin" ||
+      discordToken.length > 0 ||
+      input.channelId !== undefined ||
+      input.guildId !== undefined ||
+      input.notificationMethod !== undefined ||
+      input.telegramBotToken !== undefined ||
+      input.telegramChatId !== undefined;
+
     const bot = await prisma.bot.update({
       where: { id },
       data: {
@@ -260,6 +305,7 @@ export class BotService {
         expiresAt,
         guildId: guildId || null,
         discordChannelId: discordChannelId || null,
+        ...(typeof input.autoRenew === "boolean" ? { autoRenew: input.autoRenew } : {}),
         ...(discordToken ? { discordToken } : {}),
         ...(input.telegramBotToken !== undefined
           ? { telegramBotToken: telegramBotToken || null }
@@ -277,7 +323,7 @@ export class BotService {
       ...(userId ? { userId } : {}),
     });
 
-    if (existing.status === BotStatus.running) {
+    if (existing.status === BotStatus.running && configChanged) {
       await BotRuntime.stop(id);
       try {
         await BotRuntime.start(bot);
@@ -298,6 +344,31 @@ export class BotService {
     }
 
     return AdminUtils.serializeBotDetail(bot);
+  }
+
+  static async renew(actor: BotActor, id: number): Promise<AdminBotDetail> {
+    await this.requireMutable(actor);
+    const bot = await this.requireBot(actor, id);
+    if (actor.role === "user" && bot.status === BotStatus.disabled) {
+      throw new AdminServiceError(403, "Bot is disabled");
+    }
+    if (!bot.userId) {
+      throw new AdminServiceError(400, "Bot has no owner to charge");
+    }
+    if (actor.role === "user" && bot.userId !== actor.userId) {
+      throw new AdminServiceError(403, "Cannot renew another user's bot");
+    }
+
+    await BillingService.tryRenew(bot);
+    await this.writeLog({
+      level: LogLevel.info,
+      message: `Bot #${id} renewed`,
+      botId: id,
+      userId: bot.userId,
+    });
+
+    const fresh = await this.requireBot(actor, id);
+    return AdminUtils.serializeBotDetail(fresh);
   }
 
   static async setStatus(
@@ -324,6 +395,9 @@ export class BotService {
     }
     if (next === BotStatus.running && bot.status === BotStatus.disabled) {
       throw new AdminServiceError(409, "Bot is disabled");
+    }
+    if (next === BotStatus.running) {
+      this.assertNotExpired(bot.expiresAt);
     }
 
     if (next === BotStatus.running) {

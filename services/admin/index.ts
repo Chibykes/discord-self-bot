@@ -1,13 +1,16 @@
-import { api } from "@/lib/api";
 import type { ApiSuccess } from "@/server/types/http";
 import routes from "@/services/routes";
 import type {
+  AdminDeposit,
   AdminOverview,
   BotDetailResponse,
+  BotPrice,
   BotResponse,
   BotsResponse,
   CreateBotRequest,
   CreateUserRequest,
+  CurrencyRate,
+  DepositMethod,
   ListBotsParams,
   ListLogsParams,
   ListUsersParams,
@@ -17,6 +20,7 @@ import type {
   UserResponse,
   UsersResponse,
 } from "@/services/admin/types";
+import { api } from "@/lib/api";
 
 export async function getOverview() {
   const response = await api.get<ApiSuccess<AdminOverview>>(routes.admin.overview);
@@ -94,5 +98,125 @@ export async function listLogs(params: ListLogsParams = {}) {
   const response = await api.get<ApiSuccess<LogsResponse>>(routes.admin.logs, {
     params,
   });
+  return response.data.data;
+}
+
+export async function listBillingRates() {
+  const response = await api.get<ApiSuccess<{ rates: CurrencyRate[] }>>(
+    routes.admin.billing.rates,
+  );
+  return response.data.data;
+}
+
+export async function upsertBillingRate(input: {
+  code: string;
+  creditsPerUnit: number;
+  isActive?: boolean;
+}) {
+  const response = await api.post<ApiSuccess<{ rate: CurrencyRate }>>(
+    routes.admin.billing.rates,
+    input,
+  );
+  return response.data.data;
+}
+
+export async function updateBillingRate(
+  code: string,
+  input: { creditsPerUnit?: number; isActive?: boolean },
+) {
+  const response = await api.patch<ApiSuccess<{ rate: CurrencyRate }>>(
+    routes.admin.billing.rate(code),
+    input,
+  );
+  return response.data.data;
+}
+
+export async function deleteBillingRate(code: string) {
+  const response = await api.delete<ApiSuccess<null>>(routes.admin.billing.rate(code));
+  return response.data.data;
+}
+
+export async function listDepositMethods() {
+  const response = await api.get<ApiSuccess<{ methods: DepositMethod[] }>>(
+    routes.admin.billing.depositMethods,
+  );
+  return response.data.data;
+}
+
+export async function createDepositMethod(input: {
+  name: string;
+  provider?: string;
+  fiatCode: string;
+  isEnabled?: boolean;
+  sortOrder?: number;
+}) {
+  const response = await api.post<ApiSuccess<{ method: DepositMethod }>>(
+    routes.admin.billing.depositMethods,
+    input,
+  );
+  return response.data.data;
+}
+
+export async function updateDepositMethod(
+  id: string,
+  input: {
+    name?: string;
+    fiatCode?: string;
+    isEnabled?: boolean;
+    sortOrder?: number;
+  },
+) {
+  const response = await api.patch<ApiSuccess<{ method: DepositMethod }>>(
+    routes.admin.billing.depositMethod(id),
+    input,
+  );
+  return response.data.data;
+}
+
+export async function deleteDepositMethod(id: string) {
+  const response = await api.delete<ApiSuccess<null>>(
+    routes.admin.billing.depositMethod(id),
+  );
+  return response.data.data;
+}
+
+export async function getBotPrice() {
+  const response = await api.get<ApiSuccess<{ botPrice: BotPrice }>>(
+    routes.admin.billing.botPrice,
+  );
+  return response.data.data;
+}
+
+export async function updateBotPrice(input: {
+  creditsPerPeriod?: number;
+  periodDays?: number;
+}) {
+  const response = await api.patch<ApiSuccess<{ botPrice: BotPrice }>>(
+    routes.admin.billing.botPrice,
+    input,
+  );
+  return response.data.data;
+}
+
+export async function listBillingDeposits(params: {
+  status?: string;
+  userId?: string;
+  limit?: number;
+} = {}) {
+  const response = await api.get<ApiSuccess<{ deposits: AdminDeposit[] }>>(
+    routes.admin.billing.deposits,
+    { params },
+  );
+  return response.data.data;
+}
+
+export async function adjustUserBalance(input: {
+  userId: string;
+  amount: number;
+  note?: string;
+}) {
+  const response = await api.post<
+    ApiSuccess<{ balance: number; ledgerId: string }>
+  >(routes.admin.billing.adjust, input);
   return response.data.data;
 }

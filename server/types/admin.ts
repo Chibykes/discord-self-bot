@@ -17,6 +17,7 @@ export type AdminUser = {
   clerkId: string | null;
   isSystem: boolean;
   disabled: boolean;
+  creditBalance: number;
   botCount: number;
   createdAt: string;
 };
@@ -33,6 +34,7 @@ export type AdminBot = {
   status: string;
   notificationMethod: string;
   expiresAt: string | null;
+  autoRenew: boolean;
   isActive: boolean;
   createdAt: string;
 };
@@ -93,6 +95,8 @@ export type CreateBotInput = {
   telegramBotToken?: string;
   telegramChatId?: string;
   expiresAt?: string;
+  periods?: number;
+  autoRenew?: boolean;
 };
 
 export type UpdateBotInput = {
@@ -104,6 +108,7 @@ export type UpdateBotInput = {
   telegramBotToken?: string;
   telegramChatId?: string;
   expiresAt?: string;
+  autoRenew?: boolean;
 };
 
 export type ListLogsQuery = ListQuery & {
@@ -119,6 +124,7 @@ export type UserRecord = {
   clerkId: string | null;
   isSystem: boolean;
   disabled: boolean;
+  creditBalance: number;
   createdAt: Date;
   _count?: { bots: number };
 };
@@ -138,6 +144,7 @@ export type BotRecord = {
   status: string;
   preferredNotificationMethod: string;
   expiresAt: Date | null;
+  autoRenew: boolean;
   createdAt: Date;
   isActive: boolean;
 };

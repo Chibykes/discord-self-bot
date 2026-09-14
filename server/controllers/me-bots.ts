@@ -39,7 +39,10 @@ export class MeBotsController {
         notificationMethod: GeneralUtils.text(input.notificationMethod),
         telegramBotToken: GeneralUtils.text(input.telegramBotToken),
         telegramChatId: GeneralUtils.text(input.telegramChatId),
-        expiresAt: GeneralUtils.text(input.expiresAt),
+        periods: Number(input.periods),
+        ...(typeof input.autoRenew === "boolean"
+          ? { autoRenew: input.autoRenew }
+          : {}),
       }),
     }));
   }
@@ -78,10 +81,18 @@ export class MeBotsController {
         ...("telegramChatId" in input
           ? { telegramChatId: GeneralUtils.text(input.telegramChatId) }
           : {}),
-        ...("expiresAt" in input
-          ? { expiresAt: GeneralUtils.text(input.expiresAt) }
+        ...(typeof input.autoRenew === "boolean"
+          ? { autoRenew: input.autoRenew }
           : {}),
       }),
+    }));
+  }
+
+  static async renewBot(id: string) {
+    const { actor, response } = await this.actor();
+    if (!actor) return response;
+    return HttpResponse.send(200, async () => ({
+      bot: await BotService.renew(actor, Number(id)),
     }));
   }
 

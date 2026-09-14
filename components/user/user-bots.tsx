@@ -32,25 +32,16 @@ import {
 import { ApiError } from "@/lib/api";
 import type { UserBotAction } from "@/services/me";
 import { useCreateMyBot, useSetMyBotStatus } from "@/services/me/mutations";
-import { useMe, useMyBots } from "@/services/me/queries";
+import { useMe, useMyBilling, useMyBots } from "@/services/me/queries";
 import { Element3, Hashtag, People, RowVertical } from "iconsax-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-const EXPIRY_PRESETS = [30, 60, 90] as const;
+const PERIODS = [1, 2, 3] as const;
 const VIEW_KEY = "user-bots-view";
 
 type BotView = "table" | "cards";
-
-function expiryInDays(days: number) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
-    date.getDate()
-  )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof ApiError ? error.message : fallback;
@@ -67,13 +58,19 @@ export function UserBots() {
   const [notificationMethod, setNotificationMethod] = useState("discord");
   const [telegramBotToken, setTelegramBotToken] = useState("");
   const [telegramChatId, setTelegramChatId] = useState("");
-  const [expiresAt, setExpiresAt] = useState("");
+  const [periods, setPeriods] = useState<(typeof PERIODS)[number]>(1);
 
   const me = useMe();
+  const billing = useMyBilling();
   const locked = me.data?.user.disabled === true;
   const botsQuery = useMyBots({ q: query.trim() || undefined });
   const createBot = useCreateMyBot();
   const setStatus = useSetMyBotStatus();
+  const balance = billing.data?.balance ?? me.data?.user.creditBalance ?? 0;
+  const creditsPerPeriod = billing.data?.botPrice.creditsPerPeriod ?? 10_000;
+  const periodDays = billing.data?.botPrice.periodDays ?? 30;
+  const totalCost = periods * creditsPerPeriod;
+  const canAfford = balance >= totalCost;
   useEffect(() => {
     const stored = window.localStorage.getItem(VIEW_KEY);
     // Saved layout is only available after mount.
@@ -106,8 +103,8 @@ export function UserBots() {
   }
 
   function submitBot() {
-    if (!discordToken.trim() || !notificationMethod || !expiresAt) {
-      toast.error("Discord token, notify method, and expiry are required");
+    if (!discordToken.trim() || !notificationMethod) {
+      toast.error("Discord token and notify method are required");
       return;
     }
     const target = space === "server" ? guildId.trim() : channelId.trim();
@@ -121,9 +118,8 @@ export function UserBots() {
       toast.error("Telegram bot token and chat id are required");
       return;
     }
-    const expiry = new Date(expiresAt);
-    if (Number.isNaN(expiry.getTime())) {
-      toast.error("Expiry date is invalid");
+    if (!canAfford) {
+      toast.error("Insufficient credits — fund your wallet first");
       return;
     }
 
@@ -131,7 +127,7 @@ export function UserBots() {
       {
         discordToken: discordToken.trim(),
         notificationMethod,
-        expiresAt: expiry.toISOString(),
+        periods,
         ...(space === "channel" ? { channelId: target } : { guildId: target }),
         ...telegramPayload(
           notificationMethod,
@@ -148,7 +144,7 @@ export function UserBots() {
           setNotificationMethod("discord");
           setTelegramBotToken("");
           setTelegramChatId("");
-          setExpiresAt("");
+          setPeriods(1);
           setOpen(false);
           toast.success(`Bot #${result.bot.id} created and started`);
         },
@@ -281,35 +277,86 @@ export function UserBots() {
                   onChatIdChange={setTelegramChatId}
                 />
                 <div className="space-y-2">
-                  <Label
-                    htmlFor="expiresAt"
-                    className="text-xs tracking-wider uppercase"
-                  >
-                    Expires
+                  <Label className="text-xs tracking-wider uppercase">
+                    Duration
                   </Label>
                   <div className="flex gap-2">
-                    {EXPIRY_PRESETS.map((days) => (
+                    {PERIODS.map((value) => (
                       <button
-                        key={days}
+                        key={value}
                         type="button"
-                        onClick={() => setExpiresAt(expiryInDays(days))}
-                        className="border border-border px-2 py-1 text-[10px] tracking-wider uppercase hover:text-[var(--accent-brand)]"
+                        onClick={() => setPeriods(value)}
+                        className={`border px-2 py-1 text-[10px] tracking-wider uppercase ${
+                          periods === value
+                            ? "border-[var(--accent-brand)] text-[var(--accent-brand)]"
+                            : "border-border hover:text-[var(--accent-brand)]"
+                        }`}
                       >
-                        {days} days
+                        {value * periodDays} days
                       </button>
                     ))}
                   </div>
-                  <Input
-                    id="expiresAt"
-                    type="datetime-local"
-                    required
-                    value={expiresAt}
-                    onChange={(e) => setExpiresAt(e.target.value)}
-                  />
+                  <div
+                    className={`mt-3 space-y-3 border px-4 py-3 ${
+                      canAfford
+                        ? "border-[var(--accent-brand)]/40 bg-[var(--accent-brand)]/5"
+                        : "border-[#f87171]/50 bg-[#f87171]/5"
+                    }`}
+                  >
+                    <p className="text-[10px] tracking-[0.2em] text-muted-foreground uppercase">
+                      {canAfford ? "You will be charged" : "Cannot create — short on credits"}
+                    </p>
+                    <div className="flex items-end justify-between gap-3">
+                      <div>
+                        <p className="font-display text-3xl leading-none tracking-tight text-foreground">
+                          {totalCost.toLocaleString()}
+                        </p>
+                        <p className="mt-1 text-xs tracking-wider text-muted-foreground uppercase">
+                          Credits · {periods * periodDays} days
+                        </p>
+                      </div>
+                      <div className="text-right text-xs text-muted-foreground">
+                        <p>Your balance</p>
+                        <p
+                          className={`font-mono text-sm tabular-nums ${
+                            canAfford ? "text-foreground" : "text-[#f87171]"
+                          }`}
+                        >
+                          {balance.toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+                    {canAfford ? (
+                      <p className="text-xs text-muted-foreground">
+                        After create you keep{" "}
+                        <span className="font-mono text-foreground">
+                          {(balance - totalCost).toLocaleString()}
+                        </span>{" "}
+                        Credits. No refund if Discord bans the account.
+                      </p>
+                    ) : (
+                      <p className="text-xs text-[#f87171]">
+                        Need{" "}
+                        <span className="font-mono font-semibold">
+                          {(totalCost - balance).toLocaleString()}
+                        </span>{" "}
+                        more.{" "}
+                        <Link
+                          href="/dashboard/account"
+                          className="underline underline-offset-2 hover:text-foreground"
+                        >
+                          Fund wallet
+                        </Link>
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
               <SheetFooter>
-                <Button onClick={submitBot} disabled={createBot.isPending}>
+                <Button
+                  onClick={submitBot}
+                  disabled={createBot.isPending || !canAfford}
+                >
                   Create bot
                 </Button>
               </SheetFooter>

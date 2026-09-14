@@ -1,5 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { getBot, getOverview, listBots, listLogs, listUsers } from "@/services/admin";
+import {
+  getBot,
+  getBotPrice,
+  getOverview,
+  listBillingDeposits,
+  listBillingRates,
+  listBots,
+  listDepositMethods,
+  listLogs,
+  listUsers,
+} from "@/services/admin";
 import queryKeys from "@/services/query-keys";
 import type { ListBotsParams, ListLogsParams, ListUsersParams } from "@/services/admin/types";
 
@@ -64,5 +74,35 @@ export function useAdminLogs(
   return useQuery({
     ...adminLogsQuery(params),
     refetchInterval: options.refetchInterval,
+  });
+}
+
+export function useAdminBillingRates() {
+  return useQuery({
+    queryKey: queryKeys.admin.billing.rates,
+    queryFn: listBillingRates,
+  });
+}
+
+export function useAdminDepositMethods() {
+  return useQuery({
+    queryKey: queryKeys.admin.billing.depositMethods,
+    queryFn: listDepositMethods,
+  });
+}
+
+export function useAdminBotPrice() {
+  return useQuery({
+    queryKey: queryKeys.admin.billing.botPrice,
+    queryFn: getBotPrice,
+  });
+}
+
+export function useAdminBillingDeposits(
+  params: { status?: string; userId?: string; limit?: number } = {},
+) {
+  return useQuery({
+    queryKey: queryKeys.admin.billing.deposits(params),
+    queryFn: () => listBillingDeposits(params),
   });
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SignOutButton, UserButton } from "@clerk/nextjs";
@@ -16,7 +17,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { useMe } from "@/services/me/queries";
+import { useMe, useMyWallet } from "@/services/me/queries";
 
 const navItems = [
   { href: "/dashboard", label: "Overview", icon: Category },
@@ -63,6 +64,34 @@ function SignOut() {
         Sign out
       </Button>
     </SignOutButton>
+  );
+}
+
+function CreditsBalance() {
+  const me = useMe();
+  const wallet = useMyWallet();
+  const balance = wallet.data?.balance ?? me.data?.user.creditBalance ?? 0;
+  const pending = wallet.isPending && me.isPending;
+
+  return (
+    <Link
+      href="/dashboard/account"
+      className="flex items-center gap-2 rounded-md border border-border bg-[var(--surface)] px-2.5 py-1.5 transition-colors hover:border-[var(--accent-brand)]/50"
+      title="Credits balance — fund on Account"
+    >
+      <Image
+        src="/images/coin.png"
+        alt=""
+        width={20}
+        height={20}
+        className="size-5 shrink-0 object-contain"
+        aria-hidden
+      />
+      <span className="font-mono text-sm tabular-nums tracking-tight">
+        {pending ? "—" : balance.toLocaleString()}
+      </span>
+      <span className="sr-only">credits</span>
+    </Link>
   );
 }
 
@@ -114,6 +143,7 @@ export function UserShell({ children }: { children: React.ReactNode }) {
             Your bots, wire, and logs
           </p>
           <div className="ml-auto flex items-center gap-3">
+            <CreditsBalance />
             <ThemePicker />
             <UserButton />
           </div>

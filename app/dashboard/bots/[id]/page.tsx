@@ -31,30 +31,14 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { useSetMyBotStatus, useUpdateMyBot } from "@/services/me/mutations";
-import { useMe, useMyBot, useMyLogs } from "@/services/me/queries";
+import { useRenewMyBot, useSetMyBotStatus, useUpdateMyBot } from "@/services/me/mutations";
+import { useMe, useMyBilling, useMyBot, useMyLogs } from "@/services/me/queries";
 import type { UserBotAction } from "@/services/me";
 import type { AdminBotDetail } from "@/services/admin/types";
-
-const EXPIRY_PRESETS = [30, 60, 90] as const;
+import { Switch } from "@/components/ui/switch";
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof ApiError ? error.message : fallback;
-}
-
-function expiryInDays(days: number) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-function toDatetimeLocal(iso: string | null) {
-  if (!iso) return "";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function maskSecret(value: string | null) {
@@ -72,7 +56,6 @@ function formFromBot(bot: AdminBotDetail) {
     notificationMethod: bot.notificationMethod,
     telegramBotToken: bot.telegramBotToken ?? "",
     telegramChatId: bot.telegramChatId ?? "",
-    expiresAt: toDatetimeLocal(bot.expiresAt),
   };
 }
 
@@ -94,12 +77,16 @@ export default function UserBotPage() {
     { refetchInterval: 10_000 },
   );
   const updateBot = useUpdateMyBot();
+  const renewBot = useRenewMyBot();
   const setStatus = useSetMyBotStatus();
+  const billing = useMyBilling();
   const bot = botQuery.data?.bot;
   const logs = validId ? (logsQuery.data?.logs ?? []) : [];
   const [form, setForm] = useState<ReturnType<typeof formFromBot> | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [showToken, setShowToken] = useState(false);
+  const renewCost = billing.data?.botPrice.creditsPerPeriod ?? 10_000;
+  const balance = billing.data?.balance ?? me.data?.user.creditBalance ?? 0;
 
   function openEdit() {
     if (!bot) return;
@@ -124,8 +111,8 @@ export default function UserBotPage() {
 
   function save() {
     if (!form || !bot) return;
-    if (!form.notificationMethod || !form.expiresAt) {
-      toast.error("Notify method and expiry are required");
+    if (!form.notificationMethod) {
+      toast.error("Notify method is required");
       return;
     }
     const guildId = form.space === "server" ? form.guildId.trim() : "";
@@ -138,17 +125,11 @@ export default function UserBotPage() {
       toast.error("Telegram bot token and chat id are required");
       return;
     }
-    const expiry = new Date(form.expiresAt);
-    if (Number.isNaN(expiry.getTime())) {
-      toast.error("Expiry date is invalid");
-      return;
-    }
 
     updateBot.mutate(
       {
         id: bot.id,
         notificationMethod: form.notificationMethod,
-        expiresAt: expiry.toISOString(),
         guildId,
         channelId,
         ...telegramPayload(form.notificationMethod, form.telegramBotToken, form.telegramChatId),
@@ -162,6 +143,27 @@ export default function UserBotPage() {
         onError: (error) => toast.error(errorMessage(error, "Could not update bot")),
       },
     );
+  }
+
+  function toggleAutoRenew(checked: boolean) {
+    if (!bot) return;
+    updateBot.mutate(
+      { id: bot.id, autoRenew: checked },
+      {
+        onSuccess: () =>
+          toast.success(checked ? "Auto-renew on" : "Auto-renew off"),
+        onError: (error) =>
+          toast.error(errorMessage(error, "Could not update auto-renew")),
+      },
+    );
+  }
+
+  function renewNow() {
+    if (!bot) return;
+    renewBot.mutate(bot.id, {
+      onSuccess: () => toast.success(`Bot #${bot.id} renewed`),
+      onError: (error) => toast.error(errorMessage(error, "Renew failed")),
+    });
   }
 
   return (
@@ -270,7 +272,42 @@ export default function UserBotPage() {
                 {bot.expiresAt ? new Date(bot.expiresAt).toLocaleString() : "—"}
               </dd>
             </div>
-            <div className="sm:col-span-2">
+            <div>
+              <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
+                Auto-renew
+              </dt>
+              <dd className="mt-2 flex items-center gap-3">
+                <Switch
+                  checked={bot.autoRenew}
+                  disabled={locked || bot.status === "disabled" || updateBot.isPending}
+                  onCheckedChange={toggleAutoRenew}
+                />
+                <span className="text-xs text-muted-foreground">
+                  {bot.autoRenew ? "On" : "Off"}
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
+                Renew now
+              </dt>
+              <dd className="mt-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={renewNow}
+                  disabled={
+                    locked ||
+                    bot.status === "disabled" ||
+                    renewBot.isPending ||
+                    balance < renewCost
+                  }
+                >
+                  Renew ({renewCost.toLocaleString()} Credits)
+                </Button>
+              </dd>
+            </div>
+            <div className="sm:col-span-2 lg:col-span-3">
               <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
                 Discord token
               </dt>
@@ -348,30 +385,6 @@ export default function UserBotPage() {
                 chatId={form.telegramChatId}
                 onChatIdChange={(telegramChatId) => setForm({ ...form, telegramChatId })}
               />
-              <div className="space-y-2">
-                <Label htmlFor="expiresAt" className="text-xs tracking-wider uppercase">
-                  Expires
-                </Label>
-                <div className="flex gap-2">
-                  {EXPIRY_PRESETS.map((days) => (
-                    <button
-                      key={days}
-                      type="button"
-                      onClick={() => setForm({ ...form, expiresAt: expiryInDays(days) })}
-                      className="border border-border px-2 py-1 text-[10px] tracking-wider uppercase hover:text-[var(--accent-brand)]"
-                    >
-                      {days} days
-                    </button>
-                  ))}
-                </div>
-                <Input
-                  id="expiresAt"
-                  type="datetime-local"
-                  required
-                  value={form.expiresAt}
-                  onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
-                />
-              </div>
             </div>
           ) : null}
           <SheetFooter>

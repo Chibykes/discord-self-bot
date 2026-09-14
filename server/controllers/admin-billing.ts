@@ -1,0 +1,151 @@
+import "server-only";
+
+import { BillingService } from "@/server/services/billing";
+import { WalletService } from "@/server/services/wallet";
+import { GeneralUtils } from "@/server/utils";
+import { HttpResponse } from "@/server/utils/http";
+
+export class AdminBillingController {
+  static listRates() {
+    return HttpResponse.send(200, async () => ({
+      rates: await BillingService.listRates(),
+    }));
+  }
+
+  static async upsertRate(req: Request) {
+    const input = await GeneralUtils.readJson(req);
+    return HttpResponse.send(201, async () => ({
+      rate: await BillingService.upsertRate({
+        code: GeneralUtils.text(input.code),
+        creditsPerUnit: Number(input.creditsPerUnit),
+        ...(typeof input.isActive === "boolean"
+          ? { isActive: input.isActive }
+          : {}),
+      }),
+    }));
+  }
+
+  static async updateRate(req: Request, code: string) {
+    const input = await GeneralUtils.readJson(req);
+    return HttpResponse.send(200, async () => ({
+      rate: await BillingService.updateRate(code, {
+        ...(input.creditsPerUnit !== undefined
+          ? { creditsPerUnit: Number(input.creditsPerUnit) }
+          : {}),
+        ...(typeof input.isActive === "boolean"
+          ? { isActive: input.isActive }
+          : {}),
+      }),
+    }));
+  }
+
+  static deleteRate(code: string) {
+    return HttpResponse.send(204, async () => {
+      await BillingService.deleteRate(code);
+    });
+  }
+
+  static listDepositMethods() {
+    return HttpResponse.send(200, async () => ({
+      methods: await BillingService.listDepositMethods(true),
+    }));
+  }
+
+  static async createDepositMethod(req: Request) {
+    const input = await GeneralUtils.readJson(req);
+    return HttpResponse.send(201, async () => ({
+      method: await BillingService.createDepositMethod({
+        name: GeneralUtils.text(input.name),
+        provider: GeneralUtils.text(input.provider) || "paystack",
+        fiatCode: GeneralUtils.text(input.fiatCode),
+        ...(input.config !== undefined
+          ? { config: input.config as object }
+          : {}),
+        ...(typeof input.isEnabled === "boolean"
+          ? { isEnabled: input.isEnabled }
+          : {}),
+        ...(input.sortOrder !== undefined
+          ? { sortOrder: Number(input.sortOrder) }
+          : {}),
+      }),
+    }));
+  }
+
+  static async updateDepositMethod(req: Request, id: string) {
+    const input = await GeneralUtils.readJson(req);
+    return HttpResponse.send(200, async () => ({
+      method: await BillingService.updateDepositMethod(id, {
+        ...(input.name !== undefined
+          ? { name: GeneralUtils.text(input.name) }
+          : {}),
+        ...(input.fiatCode !== undefined
+          ? { fiatCode: GeneralUtils.text(input.fiatCode) }
+          : {}),
+        ...(input.config !== undefined
+          ? { config: input.config as object }
+          : {}),
+        ...(typeof input.isEnabled === "boolean"
+          ? { isEnabled: input.isEnabled }
+          : {}),
+        ...(input.sortOrder !== undefined
+          ? { sortOrder: Number(input.sortOrder) }
+          : {}),
+      }),
+    }));
+  }
+
+  static deleteDepositMethod(id: string) {
+    return HttpResponse.send(204, async () => {
+      await BillingService.deleteDepositMethod(id);
+    });
+  }
+
+  static getBotPrice() {
+    return HttpResponse.send(200, async () => ({
+      botPrice: await BillingService.getBotPrice(),
+    }));
+  }
+
+  static async updateBotPrice(req: Request) {
+    const input = await GeneralUtils.readJson(req);
+    return HttpResponse.send(200, async () => ({
+      botPrice: await BillingService.updateBotPrice({
+        ...(input.creditsPerPeriod !== undefined
+          ? { creditsPerPeriod: Number(input.creditsPerPeriod) }
+          : {}),
+        ...(input.periodDays !== undefined
+          ? { periodDays: Number(input.periodDays) }
+          : {}),
+      }),
+    }));
+  }
+
+  static listDeposits(req: Request) {
+    const query = new URL(req.url).searchParams;
+    return HttpResponse.send(200, async () => ({
+      deposits: await BillingService.listDeposits({
+        status: GeneralUtils.text(query.get("status")),
+        userId: GeneralUtils.text(query.get("userId")),
+        limit: GeneralUtils.clampLimit(query.get("limit")),
+      }),
+    }));
+  }
+
+  static async adjust(req: Request) {
+    const input = await GeneralUtils.readJson(req);
+    const userId = GeneralUtils.text(input.userId);
+    const amount = Number(input.amount);
+    const note = GeneralUtils.text(input.note);
+    return HttpResponse.send(200, async () => {
+      const result = await WalletService.adjust(
+        userId,
+        amount,
+        note ? { note } : undefined,
+      );
+      return {
+        balance: result.balance,
+        ledgerId: result.ledgerId,
+      };
+    });
+  }
+}

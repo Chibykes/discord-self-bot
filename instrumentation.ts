@@ -4,4 +4,7 @@ export async function register() {
 
   const { BotRuntime } = await import("@/server/services/bot-runtime");
   await BotRuntime.resume();
+
+  const { RenewalService } = await import("@/server/services/renewal");
+  RenewalService.start();
 }

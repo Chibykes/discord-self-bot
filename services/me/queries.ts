@@ -1,5 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { getMe, getMyBot, listMyBots, listMyLogs } from "@/services/me";
+import {
+  getMe,
+  getMyBilling,
+  getMyBot,
+  getMyWallet,
+  listMyBots,
+  listMyLogs,
+} from "@/services/me";
 import type { ListBotsParams, ListLogsParams } from "@/services/admin/types";
 import queryKeys from "@/services/query-keys";
 
@@ -12,6 +19,20 @@ export function meQuery() {
 
 export function useMe() {
   return useQuery(meQuery());
+}
+
+export function useMyWallet() {
+  return useQuery({
+    queryKey: queryKeys.meWallet,
+    queryFn: getMyWallet,
+  });
+}
+
+export function useMyBilling() {
+  return useQuery({
+    queryKey: queryKeys.meBilling,
+    queryFn: getMyBilling,
+  });
 }
 
 export function useMyBots(params: ListBotsParams = {}) {

@@ -20,6 +20,7 @@ export class AdminUtils {
       clerkId: user.clerkId,
       isSystem: user.isSystem,
       disabled: user.disabled,
+      creditBalance: user.creditBalance,
       botCount: user._count?.bots ?? 0,
       createdAt: user.createdAt.toISOString(),
     };
@@ -38,6 +39,7 @@ export class AdminUtils {
       status: bot.status,
       notificationMethod: bot.preferredNotificationMethod,
       expiresAt: bot.expiresAt?.toISOString() ?? null,
+      autoRenew: bot.autoRenew,
       isActive: bot.isActive,
       createdAt: bot.createdAt.toISOString(),
     };
