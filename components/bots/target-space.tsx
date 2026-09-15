@@ -80,9 +80,22 @@ export function TargetSpaceFields({
       ) : null}
       {space === "server" ? (
         <div className="space-y-2">
-          <Label htmlFor={guildFieldId} className="text-xs tracking-wider uppercase">
-            Guild ID
-          </Label>
+          <div className="flex items-center justify-between gap-3">
+            <Label
+              htmlFor={guildFieldId}
+              className="text-xs tracking-wider uppercase"
+            >
+              Guild ID
+            </Label>
+            <a
+              href="https://cybrance.mintlify.app/discord-bots/frequent-questions/how-to-find-guild-id"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[10px] tracking-wider text-muted-foreground uppercase underline-offset-2 hover:text-[var(--accent-brand)] hover:underline"
+            >
+              How to get guild ID
+            </a>
+          </div>
           <Input
             id={guildFieldId}
             value={guildId}
@@ -93,9 +106,22 @@ export function TargetSpaceFields({
       ) : null}
       {space === "channel" ? (
         <div className="space-y-2">
-          <Label htmlFor={channelFieldId} className="text-xs tracking-wider uppercase">
-            Channel ID
-          </Label>
+          <div className="flex items-center justify-between gap-3">
+            <Label
+              htmlFor={channelFieldId}
+              className="text-xs tracking-wider uppercase"
+            >
+              Channel ID
+            </Label>
+            <a
+              href="https://cybrance.mintlify.app/discord-bots/frequent-questions/how-to-find-channel-id"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[10px] tracking-wider text-muted-foreground uppercase underline-offset-2 hover:text-[var(--accent-brand)] hover:underline"
+            >
+              How to get channel ID
+            </a>
+          </div>
           <Input
             id={channelFieldId}
             value={channelId}
