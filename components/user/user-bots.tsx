@@ -229,12 +229,22 @@ export function UserBots() {
               </SheetHeader>
               <div className="grid gap-4 px-4">
                 <div className="space-y-2">
-                  <Label
-                    htmlFor="discordToken"
-                    className="text-xs tracking-wider uppercase"
-                  >
-                    Discord token
-                  </Label>
+                  <div className="flex items-center justify-between gap-3">
+                    <Label
+                      htmlFor="discordToken"
+                      className="text-xs tracking-wider uppercase"
+                    >
+                      Discord token
+                    </Label>
+                    <a
+                      href="https://www.forwardmsg.com/docs/how_to_obtain_discord_client"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[10px] tracking-wider text-muted-foreground uppercase underline-offset-2 hover:text-[var(--accent-brand)] hover:underline"
+                    >
+                      How to get token
+                    </a>
+                  </div>
                   <Input
                     id="discordToken"
                     type="password"

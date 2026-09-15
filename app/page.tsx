@@ -61,18 +61,12 @@ export default function HomePage() {
                 </Link>
                 <Link
                   href="/sign-up"
-                  className="text-xs tracking-wider text-muted-foreground uppercase transition-colors hover:text-foreground"
+                  className="border border-foreground bg-foreground px-4 py-2 text-xs tracking-wider text-background uppercase transition-colors hover:bg-transparent hover:text-foreground"
                 >
                   Sign up
                 </Link>
               </>
             )}
-            <Link
-              href="/admin/login"
-              className="border border-foreground bg-foreground px-4 py-2 text-xs tracking-wider text-background uppercase transition-colors hover:bg-transparent hover:text-foreground"
-            >
-              Admin
-            </Link>
           </div>
         </div>
       </header>
@@ -82,7 +76,7 @@ export default function HomePage() {
           <div className="mx-auto grid max-w-6xl gap-12 px-6 py-20 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:py-28">
             <div>
               <p className="text-xs tracking-[0.2em] text-[var(--accent-brand)] uppercase">
-                // bot operations toolkit
+                {"// bot operations toolkit"}
               </p>
               <h1 className="font-display mt-5 text-5xl leading-[0.98] text-foreground sm:text-6xl lg:text-7xl">
                 KEEP EVERY
@@ -97,10 +91,10 @@ export default function HomePage() {
               </p>
               <div className="mt-9 flex flex-col gap-3 sm:flex-row">
                 <Link
-                  href="/admin/login"
+                  href="/dashboard"
                   className="bg-[var(--accent-brand)] px-6 py-3 text-center text-sm font-medium text-white transition-colors hover:bg-[var(--accent-hover)]"
                 >
-                  Open console
+                  Open dashboard
                 </Link>
                 <a
                   href="#how-it-works"
@@ -111,12 +105,12 @@ export default function HomePage() {
               </div>
               <dl className="mt-10 grid grid-cols-3 gap-6 border-t border-border pt-6 text-xs tracking-wider text-muted-foreground uppercase">
                 <div>
-                  <dt>Users</dt>
+                  <dt>Auth</dt>
                   <dd className="mt-1 text-foreground">Clerk</dd>
                 </div>
                 <div>
-                  <dt>Admin</dt>
-                  <dd className="mt-1 text-foreground">Password</dd>
+                  <dt>Wallet</dt>
+                  <dd className="mt-1 text-foreground">Credits</dd>
                 </div>
                 <div>
                   <dt>Bots</dt>
@@ -211,18 +205,18 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section className="border-b border-border bg-foreground">
+        <section className="border-b border-border bg-[var(--accent-brand)]">
           <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="font-display text-3xl text-background sm:text-4xl">
+            <h2 className="font-display text-3xl text-black sm:text-4xl">
               READY TO TAKE
               <br />
               THE WIRE?
             </h2>
             <Link
-              href="/admin/login"
-              className="border border-background bg-background px-6 py-3 text-sm font-medium text-foreground transition-colors hover:bg-transparent hover:text-background"
+              href="/dashboard"
+              className="border border-black bg-black px-6 py-3 text-sm font-medium text-[var(--accent-brand)] transition-colors hover:bg-transparent hover:text-black"
             >
-              Open console
+              Open dashboard
             </Link>
           </div>
         </section>

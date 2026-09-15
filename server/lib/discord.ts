@@ -38,11 +38,13 @@ export default class Discord {
   private activityDetail(meta?: Record<string, unknown>) {
     if (!meta) return "";
     const token = this.config.DISCORD_TOKEN;
-    const redact = (value: string) => (token ? value.replaceAll(token, "[redacted]") : value);
+    const redact = (value: string) =>
+      token ? value.replaceAll(token, "[redacted]") : value;
     return Object.entries(meta)
       .map(([key, value]) => {
         if (key === "error") {
-          const message = value instanceof Error ? value.message : String(value ?? "");
+          const message =
+            value instanceof Error ? value.message : String(value ?? "");
           return message ? redact(message) : "";
         }
         if (value == null || value === "") return "";
@@ -52,16 +54,22 @@ export default class Discord {
       .join(", ");
   }
 
-  private record(level: ActivityLevel, message: string, meta?: Record<string, unknown>) {
+  private record(
+    level: ActivityLevel,
+    message: string,
+    meta?: Record<string, unknown>
+  ) {
     if (level === "info") this.log.info(message, meta);
     else if (level === "warn") this.log.warn(message, meta);
     else this.log.error(message, meta);
 
     const detail = this.activityDetail(meta);
     const text = detail ? `${message} (${detail})` : message;
-    void Promise.resolve(this.hooks.onActivity?.(level, text)).catch((error) => {
-      this.log.error("Failed to write activity log", { error });
-    });
+    void Promise.resolve(this.hooks.onActivity?.(level, text)).catch(
+      (error) => {
+        this.log.error("Failed to write activity log", { error });
+      }
+    );
   }
 
   get isConnected() {
@@ -147,7 +155,7 @@ export default class Discord {
   async sendMessage(message: string, guildName?: string) {
     try {
       const channel = this.client.channels.cache.get(
-        this.config.DISCORD_CHANNEL_ID,
+        this.config.DISCORD_CHANNEL_ID
       ) as TextChannel | undefined;
 
       if (!channel) {
@@ -160,7 +168,9 @@ export default class Discord {
           const isGuildIdProvided = this.isGuildProvided();
 
           if (isGuildIdProvided && guildName) {
-            const returnedChannel = await this.createOrRetrieveChannel(guildName);
+            const returnedChannel = await this.createOrRetrieveChannel(
+              guildName
+            );
 
             if (returnedChannel instanceof TextChannel) {
               channelToSendMessage = returnedChannel;
@@ -208,7 +218,7 @@ export default class Discord {
 
     const channel = guild.channels.cache.find(
       (channel) =>
-        channel.name === generatedChannelName && channel.type === "GUILD_TEXT",
+        channel.name === generatedChannelName && channel.type === "GUILD_TEXT"
     );
 
     if (!channel) {
@@ -220,7 +230,7 @@ export default class Discord {
         generatedChannelName,
         {
           type: 0,
-        },
+        }
       );
       this.record("info", "Guild text channel created", {
         channelId: newChannel.id,
@@ -267,13 +277,19 @@ export default class Discord {
       if (expiresAt) {
         isExpired = GeneralUtils.isConfigurationExpired(expiresAt);
         if (isExpired) {
-          this.record("warn", "Subscription expired; skipping member notification", {
-            expiresAt,
-          });
+          this.record(
+            "warn",
+            "Subscription expired; skipping member notification",
+            {
+              expiresAt,
+            }
+          );
           await this.sendMessage(
             `:x: **SUBSCRIPTION EXPIRED**\n` +
-              `:clock: **Expired at:** \`${GeneralUtils.formatDateTime(expiresAt)}\`\n` +
-              `:warning: **Please renew your subscription to continue using the tool**`,
+              `:clock: **Expired at:** \`${GeneralUtils.formatDateTime(
+                expiresAt
+              )}\`\n` +
+              `:warning: **Please renew your subscription to continue using the tool**`
           );
           return;
         }
