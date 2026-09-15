@@ -123,6 +123,20 @@ export class BotRuntime {
         void this.markDropped(bot.id, reason);
       },
       onActivity: (level, message) => this.writeActivity(bot, level, message),
+      onProvisioned: async ({ guildId }) => {
+        await prisma.bot.update({
+          where: { id: bot.id },
+          data: {
+            guildId,
+            discordChannelId: null,
+          },
+        });
+        await this.writeActivity(
+          bot,
+          "info",
+          `notification guild ready guild=${guildId}`,
+        );
+      },
     });
 
     try {

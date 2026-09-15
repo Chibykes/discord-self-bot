@@ -51,7 +51,7 @@ export default function AdminBotsPage() {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [ownerId, setOwnerId] = useState("system");
-  const [space, setSpace] = useState<TargetSpace>("server");
+  const [space, setSpace] = useState<TargetSpace>("create");
   const [guildId, setGuildId] = useState("");
   const [channelId, setChannelId] = useState("");
   const [discordToken, setDiscordToken] = useState("");
@@ -88,9 +88,12 @@ export default function AdminBotsPage() {
       toast.error("Discord token, notify method, and expiry are required");
       return;
     }
-    const target = space === "server" ? guildId.trim() : channelId.trim();
-    if (!target) {
-      toast.error(space === "server" ? "Guild id is required" : "Channel id is required");
+    if (space === "server" && !guildId.trim()) {
+      toast.error("Guild id is required");
+      return;
+    }
+    if (space === "channel" && !channelId.trim()) {
+      toast.error("Channel id is required");
       return;
     }
 
@@ -111,13 +114,16 @@ export default function AdminBotsPage() {
         discordToken: discordToken.trim(),
         notificationMethod,
         expiresAt: expiry.toISOString(),
-        ...(space === "channel" ? { channelId: target } : { guildId: target }),
+        ...(space === "channel"
+          ? { channelId: channelId.trim() }
+          : space === "server"
+            ? { guildId: guildId.trim() }
+            : {}),
         ...telegramPayload(notificationMethod, telegramBotToken, telegramChatId),
-        ...(expiry ? { expiresAt: expiry.toISOString() } : {}),
       },
       {
         onSuccess: (result) => {
-          setSpace("server");
+          setSpace("create");
           setGuildId("");
           setChannelId("");
           setDiscordToken("");

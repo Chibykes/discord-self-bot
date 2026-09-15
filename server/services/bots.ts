@@ -129,9 +129,6 @@ export class BotService {
     if (!discordToken) {
       throw new AdminServiceError(400, "discordToken is required");
     }
-    if (!discordChannelId && !guildId) {
-      throw new AdminServiceError(400, "guildId or channelId is required");
-    }
     if (!method || !(method in NotificationMethod)) {
       throw new AdminServiceError(400, "notificationMethod is required");
     }
@@ -277,9 +274,7 @@ export class BotService {
       input.channelId !== undefined
         ? input.channelId.trim()
         : existing.discordChannelId ?? "";
-    if (!guildId && !discordChannelId) {
-      throw new AdminServiceError(400, "guildId or channelId is required");
-    }
+    // Empty guild+channel OK — Discord notify can auto-create "{Display Name} Server".
 
     let expiresAt = existing.expiresAt;
     if (actor.role === "admin" && input.expiresAt !== undefined) {

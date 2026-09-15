@@ -10,14 +10,21 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-export type TargetSpace = "server" | "channel";
+export type TargetSpace = "create" | "server" | "channel";
 
 export function targetSpaceFromIds(
   guildId?: string | null,
   channelId?: string | null,
 ): TargetSpace {
-  if (!guildId?.trim() && channelId?.trim()) return "channel";
-  return "server";
+  if (guildId?.trim()) return "server";
+  if (channelId?.trim()) return "channel";
+  return "create";
+}
+
+function parseSpace(value: string): TargetSpace {
+  if (value === "channel") return "channel";
+  if (value === "server") return "server";
+  return "create";
 }
 
 export function TargetSpaceFields({
@@ -45,26 +52,32 @@ export function TargetSpaceFields({
     <>
       <div className="space-y-2">
         <Label htmlFor={spaceId} className="text-xs tracking-wider uppercase">
-          Space
+          Where to send alerts?
         </Label>
         <p className="text-[10px] text-muted-foreground">
-          Custom server, or one channel.
+          Default: create a private server named after your Discord display name.
         </p>
         <Select
           value={space}
-          onValueChange={(value) =>
-            onSpaceChange(value === "channel" ? "channel" : "server")
-          }
+          onValueChange={(value) => onSpaceChange(parseSpace(value))}
         >
           <SelectTrigger id={spaceId} className="w-full rounded-none">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
+            <SelectItem value="create">Create a new server</SelectItem>
             <SelectItem value="server">Custom server</SelectItem>
             <SelectItem value="channel">Single channel</SelectItem>
           </SelectContent>
         </Select>
       </div>
+      {space === "create" ? (
+        <p className="text-xs text-muted-foreground">
+          On start we create a private server named after your Discord display
+          name plus &quot;Server&quot; (or reuse it) and save the guild id. Join
+          alerts open a channel named after each server members join.
+        </p>
+      ) : null}
       {space === "server" ? (
         <div className="space-y-2">
           <Label htmlFor={guildFieldId} className="text-xs tracking-wider uppercase">
@@ -77,7 +90,8 @@ export function TargetSpaceFields({
             className="font-mono"
           />
         </div>
-      ) : (
+      ) : null}
+      {space === "channel" ? (
         <div className="space-y-2">
           <Label htmlFor={channelFieldId} className="text-xs tracking-wider uppercase">
             Channel ID
@@ -89,7 +103,7 @@ export function TargetSpaceFields({
             className="font-mono"
           />
         </div>
-      )}
+      ) : null}
     </>
   );
 }

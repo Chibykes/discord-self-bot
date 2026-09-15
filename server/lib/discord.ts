@@ -18,7 +18,10 @@ type ActivityLevel = "info" | "warn" | "error";
 type DiscordHooks = {
   onDisconnect?: (reason: string) => void;
   onActivity?: (level: ActivityLevel, message: string) => void | Promise<void>;
+  onProvisioned?: (space: { guildId: string }) => void | Promise<void>;
 };
+
+const SYSTEM_CHANNEL_NAME = "system";
 
 export default class Discord {
   private client: Client;
@@ -104,10 +107,78 @@ export default class Discord {
     try {
       await this.login();
       this.connected = true;
+      if (this.config.PREFERRED_NOTIFICATION_METHOD !== "telegram") {
+        await this.ensureNotificationGuild();
+      }
     } catch (error) {
       await this.destroy().catch(() => undefined);
       throw error;
     }
+  }
+
+  private notificationGuildName() {
+    const identity = this.identity();
+    const label =
+      identity?.displayName?.trim() ||
+      identity?.username?.trim() ||
+      "User";
+    const suffix = " Server";
+    const maxLabel = Math.max(1, 100 - suffix.length);
+    return `${label.slice(0, maxLabel)}${suffix}`;
+  }
+
+  /**
+   * If no guild id yet: create (or reuse) "{Display Name} Server", then persist guild id.
+   * Alerts use createOrRetrieveChannel(sourceGuildName) inside that guild.
+   */
+  async ensureNotificationGuild() {
+    const existingGuildId = this.config.GUILD_ID?.trim() ?? "";
+    if (existingGuildId) {
+      const guild = this.client.guilds.cache.get(existingGuildId);
+      if (guild) {
+        this.config.GUILD_ID = guild.id;
+        this.record("info", "Using configured notification guild", {
+          guildId: guild.id,
+          guildName: guild.name,
+        });
+        return;
+      }
+    }
+
+    // Channel-only mode: do not auto-create a guild.
+    if (this.config.DISCORD_CHANNEL_ID?.trim()) {
+      return;
+    }
+
+    const expectedName = this.notificationGuildName();
+    const owned =
+      this.client.guilds.cache.find(
+        (guild) =>
+          guild.ownerId === this.client.user?.id &&
+          guild.name.toLowerCase() === expectedName.toLowerCase(),
+      ) ?? null;
+
+    let guild = owned;
+    if (!guild) {
+      this.record("info", "Creating notification guild", {
+        guildName: expectedName,
+      });
+      guild = await this.client.guilds.create(expectedName, {
+        channels: [{ name: SYSTEM_CHANNEL_NAME, type: 0 }],
+      });
+      this.record("info", "Notification guild created", {
+        guildId: guild.id,
+        guildName: guild.name,
+      });
+    }
+
+    this.config.GUILD_ID = guild.id;
+    this.config.DISCORD_CHANNEL_ID = "";
+    await Promise.resolve(this.hooks.onProvisioned?.({ guildId: guild.id }));
+    this.record("info", "Notification guild ready", {
+      guildId: guild.id,
+      guildName: guild.name,
+    });
   }
 
   async destroy() {
@@ -154,27 +225,32 @@ export default class Discord {
 
   async sendMessage(message: string, guildName?: string) {
     try {
-      const channel = this.client.channels.cache.get(
-        this.config.DISCORD_CHANNEL_ID
-      ) as TextChannel | undefined;
-
-      if (!channel) {
-        throw new Error("Channel not found");
-      }
-
       switch (this.config.PREFERRED_NOTIFICATION_METHOD) {
-        case "discord":
-          let channelToSendMessage = channel;
-          const isGuildIdProvided = this.isGuildProvided();
+        case "discord": {
+          const channelOnly = Boolean(
+            this.config.DISCORD_CHANNEL_ID?.trim() && !this.config.GUILD_ID?.trim(),
+          );
 
-          if (isGuildIdProvided && guildName) {
-            const returnedChannel = await this.createOrRetrieveChannel(
-              guildName
-            );
+          if (!channelOnly && !this.isGuildProvided()) {
+            await this.ensureNotificationGuild();
+          }
 
-            if (returnedChannel instanceof TextChannel) {
-              channelToSendMessage = returnedChannel;
+          let channelToSendMessage: TextChannel | undefined;
+
+          if (this.isGuildProvided()) {
+            const channelKey = guildName?.trim() || SYSTEM_CHANNEL_NAME;
+            const channel = await this.createOrRetrieveChannel(channelKey);
+            if (channel instanceof TextChannel) {
+              channelToSendMessage = channel;
             }
+          } else {
+            channelToSendMessage = this.client.channels.cache.get(
+              this.config.DISCORD_CHANNEL_ID,
+            ) as TextChannel | undefined;
+          }
+
+          if (!channelToSendMessage) {
+            throw new Error("Channel not found");
           }
 
           const sent = await channelToSendMessage.send(message);
@@ -183,13 +259,15 @@ export default class Discord {
             guildName: guildName ?? null,
           });
           return sent;
-        case "telegram":
+        }
+        case "telegram": {
           const telegram = new Telegram(this.config);
           await telegram.sendMessage(message);
           this.record("info", "Telegram notification sent", {
             chatId: this.config.TELEGRAM_CHAT_ID ?? null,
           });
           break;
+        }
         default:
           throw new Error("Preferred notification method not found");
       }

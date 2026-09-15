@@ -134,8 +134,12 @@ export default function AdminBotManagerPage() {
     }
     const guildId = form.space === "server" ? form.guildId.trim() : "";
     const channelId = form.space === "channel" ? form.channelId.trim() : "";
-    if (!guildId && !channelId) {
-      toast.error(form.space === "server" ? "Guild id is required" : "Channel id is required");
+    if (form.space === "server" && !guildId) {
+      toast.error("Guild id is required");
+      return;
+    }
+    if (form.space === "channel" && !channelId) {
+      toast.error("Channel id is required");
       return;
     }
     if (telegramMissing(form.notificationMethod, form.telegramBotToken, form.telegramChatId)) {

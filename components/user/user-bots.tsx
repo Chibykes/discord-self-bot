@@ -53,7 +53,7 @@ export function UserBots() {
   const [query, setQuery] = useState("");
   const [view, setView] = useState<BotView>("table");
   const [open, setOpen] = useState(false);
-  const [space, setSpace] = useState<TargetSpace>("server");
+  const [space, setSpace] = useState<TargetSpace>("create");
   const [guildId, setGuildId] = useState("");
   const [channelId, setChannelId] = useState("");
   const [discordToken, setDiscordToken] = useState("");
@@ -110,11 +110,12 @@ export function UserBots() {
       toast.error("Discord token and notify method are required");
       return;
     }
-    const target = space === "server" ? guildId.trim() : channelId.trim();
-    if (!target) {
-      toast.error(
-        space === "server" ? "Guild id is required" : "Channel id is required"
-      );
+    if (space === "server" && !guildId.trim()) {
+      toast.error("Guild id is required");
+      return;
+    }
+    if (space === "channel" && !channelId.trim()) {
+      toast.error("Channel id is required");
       return;
     }
     if (telegramMissing(notificationMethod, telegramBotToken, telegramChatId)) {
@@ -131,7 +132,11 @@ export function UserBots() {
         discordToken: discordToken.trim(),
         notificationMethod,
         periods,
-        ...(space === "channel" ? { channelId: target } : { guildId: target }),
+        ...(space === "channel"
+          ? { channelId: channelId.trim() }
+          : space === "server"
+            ? { guildId: guildId.trim() }
+            : {}),
         ...telegramPayload(
           notificationMethod,
           telegramBotToken,
@@ -140,7 +145,7 @@ export function UserBots() {
       },
       {
         onSuccess: (result) => {
-          setSpace("server");
+          setSpace("create");
           setGuildId("");
           setChannelId("");
           setDiscordToken("");
@@ -224,7 +229,8 @@ export function UserBots() {
                   CREATE BOT
                 </SheetTitle>
                 <SheetDescription>
-                  This client is attached to your account and starts on create.
+                  Paste your Discord token and pick duration. Default alert space
+                  creates a private Discord server from your display name.
                 </SheetDescription>
               </SheetHeader>
               <div className="grid gap-4 px-4">
