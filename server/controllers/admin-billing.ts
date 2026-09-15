@@ -1,10 +1,13 @@
 import "server-only";
 
+import { LogLevel } from "@/generated/prisma/enums";
 import { BillingService } from "@/server/services/billing";
 import { WalletService } from "@/server/services/wallet";
 import { toStoredCredits } from "@/lib/credits";
+import prisma from "@/server/lib/prisma";
 import { GeneralUtils } from "@/server/utils";
 import { HttpResponse } from "@/server/utils/http";
+import { RateLimit } from "@/server/utils/rate-limit";
 
 export class AdminBillingController {
   static listRates() {
@@ -137,15 +140,26 @@ export class AdminBillingController {
     const userId = GeneralUtils.text(input.userId);
     const amount = toStoredCredits(Number(input.amount));
     const note = GeneralUtils.text(input.note);
+    const clientKey = RateLimit.clientKey(req, "admin-adjust");
     return HttpResponse.send(200, async () => {
-      const result = await WalletService.adjust(
-        userId,
-        amount,
-        note ? { note } : undefined,
-      );
+      const result = await WalletService.adjust(userId, amount, {
+        note: note || null,
+        source: "admin_billing_adjust",
+        clientKey,
+      });
+      await prisma.activityLog.create({
+        data: {
+          level: LogLevel.info,
+          message: `Admin wallet adjust ${amount > 0 ? "+" : ""}${amount} for user ${userId}${
+            note ? ` (${note})` : ""
+          }`,
+          userId,
+        },
+      });
       return {
         balance: result.balance,
         ledgerId: result.ledgerId,
+        reference: result.reference ?? null,
       };
     });
   }

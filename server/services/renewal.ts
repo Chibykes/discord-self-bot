@@ -45,7 +45,10 @@ export class RenewalService {
 
     for (const bot of due) {
       try {
-        await BillingService.tryRenew(bot);
+        const result = await BillingService.tryRenew(bot);
+        if (result.alreadyRenewed && result.creditsCharged === 0) {
+          continue;
+        }
         await prisma.activityLog.create({
           data: {
             level: LogLevel.info,

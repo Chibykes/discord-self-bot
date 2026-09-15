@@ -71,6 +71,12 @@ export class BotRuntime {
   }
 
   static async start(bot: LiveBot) {
+    if (process.env.RUN_DISCORD_RUNTIME === "0") {
+      throw new Error(
+        "Discord runtime disabled on this instance (RUN_DISCORD_RUNTIME=0)",
+      );
+    }
+
     const pending = STARTS.get(bot.id);
     if (pending) return pending;
 

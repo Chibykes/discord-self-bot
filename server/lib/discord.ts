@@ -7,6 +7,8 @@ import { GeneralUtils } from "@/server/utils";
 import { AppLogger, type Logger } from "@/server/utils/logger";
 import Telegram from "@/server/lib/telegram";
 
+import { RateLimit } from "@/server/utils/rate-limit";
+
 export type DiscordIdentity = {
   userId: string;
   username: string;
@@ -342,6 +344,18 @@ export default class Discord {
       const userId = member?.user?.id;
       const guildName = member?.guild?.name;
       const guildId = member?.guild?.id;
+
+      // Channel-only mode: only alert for the configured destination when monitoring
+      // a single guild is not applicable — throttle join floods instead.
+      if (
+        !RateLimit.allow(`join-notify:${this.config.ID}`, 30, 60_000)
+      ) {
+        this.record("warn", "Join notification rate limited", {
+          guildId,
+          userId,
+        });
+        return;
+      }
 
       this.record("info", "Guild member joined", {
         username,

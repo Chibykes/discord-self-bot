@@ -4,12 +4,20 @@ import { ClerkUser } from "@/server/middleware/clerk-user";
 import { BotService } from "@/server/services/bots";
 import { GeneralUtils } from "@/server/utils";
 import { HttpResponse } from "@/server/utils/http";
+import { RateLimit } from "@/server/utils/rate-limit";
 
 export class MeBotsController {
   private static async actor() {
     const { user, response } = await ClerkUser.require();
     if (!user) return { actor: null, response };
     return { actor: { role: "user" as const, userId: user.id }, response: null };
+  }
+
+  private static rateLimited(userId: string, action: string) {
+    if (!RateLimit.allow(`bot-${action}:${userId}`, 10, 60_000)) {
+      return HttpResponse.error(429, "Too many requests — try again shortly");
+    }
+    return null;
   }
 
   static async listBots(req: Request) {
@@ -28,6 +36,8 @@ export class MeBotsController {
   static async createBot(req: Request) {
     const { actor, response } = await this.actor();
     if (!actor) return response;
+    const limited = this.rateLimited(actor.userId, "create");
+    if (limited) return limited;
     const input = await GeneralUtils.readJson(req);
     return HttpResponse.send(201, async () => ({
       bot: await BotService.create(actor, {
@@ -99,6 +109,8 @@ export class MeBotsController {
   static async start(id: string) {
     const { actor, response } = await this.actor();
     if (!actor) return response;
+    const limited = this.rateLimited(actor.userId, "start");
+    if (limited) return limited;
     return HttpResponse.send(200, async () => ({
       bot: await BotService.setStatus(actor, Number(id), "running"),
     }));

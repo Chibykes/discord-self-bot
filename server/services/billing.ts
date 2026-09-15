@@ -331,37 +331,91 @@ export class BillingService {
     }
 
     const price = await this.getBotPrice();
-    const base =
-      bot.expiresAt && bot.expiresAt.getTime() > Date.now()
-        ? bot.expiresAt
-        : new Date();
-    const nextExpires = this.expiresAtFromPeriods(1, price.periodDays, base);
 
-    await prisma.$transaction(async (tx) => {
-      await WalletService.debit(
-        bot.userId!,
+    return prisma.$transaction(async (tx) => {
+      const locked = await tx.bot.findUnique({ where: { id: bot.id } });
+      if (!locked?.userId) {
+        throw new AdminServiceError(400, "Bot has no owner to charge");
+      }
+
+      // Another worker already extended past now — treat as success (no double charge).
+      if (locked.expiresAt && locked.expiresAt.getTime() > Date.now()) {
+        return {
+          expiresAt: locked.expiresAt.toISOString(),
+          creditsCharged: 0,
+          periodDays: price.periodDays,
+          alreadyRenewed: true as const,
+        };
+      }
+
+      const expiresKey = locked.expiresAt?.getTime() ?? 0;
+      const reference = `bot_renew:${locked.id}:${expiresKey}`;
+      const base =
+        locked.expiresAt && locked.expiresAt.getTime() > Date.now()
+          ? locked.expiresAt
+          : new Date();
+      const nextExpires = this.expiresAtFromPeriods(1, price.periodDays, base);
+
+      const debit = await WalletService.debit(
+        locked.userId,
         price.creditsPerPeriod,
         WalletLedgerType.bot_renew,
         {
-          botId: bot.id,
+          botId: locked.id,
+          reference,
           meta: {
             periodDays: price.periodDays,
             creditsPerPeriod: price.creditsPerPeriod,
+            priorExpiresAt: locked.expiresAt?.toISOString() ?? null,
           },
           tx,
         },
       );
-      await tx.bot.update({
-        where: { id: bot.id },
+
+      if (debit.idempotent) {
+        const fresh = await tx.bot.findUniqueOrThrow({
+          where: { id: locked.id },
+          select: { expiresAt: true },
+        });
+        return {
+          expiresAt: (fresh.expiresAt ?? nextExpires).toISOString(),
+          creditsCharged: 0,
+          periodDays: price.periodDays,
+          alreadyRenewed: true as const,
+        };
+      }
+
+      const claimed = await tx.bot.updateMany({
+        where: {
+          id: locked.id,
+          ...(locked.expiresAt
+            ? { expiresAt: locked.expiresAt }
+            : { expiresAt: null }),
+        },
         data: { expiresAt: nextExpires },
       });
-    });
 
-    return {
-      expiresAt: nextExpires.toISOString(),
-      creditsCharged: price.creditsPerPeriod,
-      periodDays: price.periodDays,
-    };
+      if (claimed.count === 0) {
+        // Lost race after debit; ledger reference prevents a second charge.
+        const fresh = await tx.bot.findUniqueOrThrow({
+          where: { id: locked.id },
+          select: { expiresAt: true },
+        });
+        return {
+          expiresAt: (fresh.expiresAt ?? nextExpires).toISOString(),
+          creditsCharged: price.creditsPerPeriod,
+          periodDays: price.periodDays,
+          alreadyRenewed: true as const,
+        };
+      }
+
+      return {
+        expiresAt: nextExpires.toISOString(),
+        creditsCharged: price.creditsPerPeriod,
+        periodDays: price.periodDays,
+        alreadyRenewed: false as const,
+      };
+    });
   }
 
   static async publicBilling() {
@@ -386,19 +440,25 @@ export class BillingService {
     },
     includeAdmin: boolean,
   ) {
-    const publicConfig =
+    const raw =
       method.config &&
       typeof method.config === "object" &&
       !Array.isArray(method.config)
-        ? method.config
+        ? (method.config as Record<string, unknown>)
         : {};
+
+    // Public billing only exposes known-safe keys (channels). Admin gets full config.
+    const publicConfig: Record<string, unknown> = {};
+    if (Array.isArray(raw.channels)) {
+      publicConfig.channels = raw.channels;
+    }
 
     return {
       id: method.id,
       name: method.name,
       provider: method.provider,
       fiatCode: method.fiatCode,
-      config: publicConfig,
+      config: includeAdmin ? raw : publicConfig,
       ...(includeAdmin
         ? {
             isEnabled: method.isEnabled,

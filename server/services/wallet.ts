@@ -193,11 +193,18 @@ export class WalletService {
     if (!Number.isInteger(amount) || amount === 0) {
       throw new AdminServiceError(400, "Adjust amount must be a non-zero integer");
     }
+    const reference = `admin_adjust:${userId}:${Date.now()}:${amount}`;
     if (amount > 0) {
-      return this.credit(userId, amount, WalletLedgerType.admin_adjust, { meta });
+      const result = await this.credit(userId, amount, WalletLedgerType.admin_adjust, {
+        meta,
+        reference,
+      });
+      return { ...result, reference };
     }
-    return this.debit(userId, Math.abs(amount), WalletLedgerType.admin_adjust, {
+    const result = await this.debit(userId, Math.abs(amount), WalletLedgerType.admin_adjust, {
       meta,
+      reference,
     });
+    return { ...result, reference };
   }
 }
