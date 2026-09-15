@@ -1,6 +1,10 @@
 import "server-only";
 
-import { BotStatus, LogLevel, NotificationMethod } from "@/generated/prisma/enums";
+import {
+  BotStatus,
+  LogLevel,
+  NotificationMethod,
+} from "@/generated/prisma/enums";
 import prisma from "@/server/lib/prisma";
 import { BillingService } from "@/server/services/billing";
 import { BotRuntime } from "@/server/services/bot-runtime";
@@ -66,7 +70,10 @@ export class BotService {
     }
   }
 
-  static async list(actor: BotActor, query: ListBotsQuery): Promise<AdminBot[]> {
+  static async list(
+    actor: BotActor,
+    query: ListBotsQuery
+  ): Promise<AdminBot[]> {
     const q = query.q?.trim() ?? "";
     const status = query.status?.trim() ?? "";
     const where = {
@@ -78,9 +85,18 @@ export class BotService {
               { owner: { contains: q, mode: "insensitive" as const } },
               { guildId: { contains: q } },
               { discordUserId: { contains: q } },
-              { discordUsername: { contains: q, mode: "insensitive" as const } },
-              { discordDisplayName: { contains: q, mode: "insensitive" as const } },
-              ...(Number.isInteger(Number(q)) && Number(q) > 0 ? [{ id: Number(q) }] : []),
+              {
+                discordUsername: { contains: q, mode: "insensitive" as const },
+              },
+              {
+                discordDisplayName: {
+                  contains: q,
+                  mode: "insensitive" as const,
+                },
+              },
+              ...(Number.isInteger(Number(q)) && Number(q) > 0
+                ? [{ id: Number(q) }]
+                : []),
             ],
           }
         : {}),
@@ -98,9 +114,13 @@ export class BotService {
     return AdminUtils.serializeBotDetail(bot);
   }
 
-  static async create(actor: BotActor, input: CreateBotInput): Promise<AdminBot> {
+  static async create(
+    actor: BotActor,
+    input: CreateBotInput
+  ): Promise<AdminBot> {
     await this.requireMutable(actor);
-    const userId = actor.role === "user" ? actor.userId : (input.userId?.trim() ?? "");
+    const userId =
+      actor.role === "user" ? actor.userId : input.userId?.trim() ?? "";
     const discordToken = input.discordToken.trim();
     const discordChannelId = input.channelId?.trim() ?? "";
     const guildId = input.guildId?.trim() ?? "";
@@ -121,7 +141,10 @@ export class BotService {
       : await SystemUser.ensure();
     if (!user) throw new AdminServiceError(404, "User not found");
     if (user.disabled) {
-      throw new AdminServiceError(409, "Cannot create a bot for a disabled user");
+      throw new AdminServiceError(
+        409,
+        "Cannot create a bot for a disabled user"
+      );
     }
     if (actor.role === "user" && user.id !== actor.userId) {
       throw new AdminServiceError(403, "Cannot create a bot for another user");
@@ -133,7 +156,10 @@ export class BotService {
     if (actor.role === "user") {
       periods = BillingService.parsePeriods(input.periods);
       const price = await BillingService.getBotPrice();
-      expiresAt = BillingService.expiresAtFromPeriods(periods, price.periodDays);
+      expiresAt = BillingService.expiresAtFromPeriods(
+        periods,
+        price.periodDays
+      );
     } else {
       if (!input.expiresAt?.trim()) {
         throw new AdminServiceError(400, "expiresAt is required");
@@ -146,8 +172,14 @@ export class BotService {
 
     const telegramBotToken = input.telegramBotToken?.trim() ?? "";
     const telegramChatId = input.telegramChatId?.trim() ?? "";
-    if (method === NotificationMethod.telegram && (!telegramBotToken || !telegramChatId)) {
-      throw new AdminServiceError(400, "telegramBotToken and telegramChatId are required");
+    if (
+      method === NotificationMethod.telegram &&
+      (!telegramBotToken || !telegramChatId)
+    ) {
+      throw new AdminServiceError(
+        400,
+        "telegramBotToken and telegramChatId are required"
+      );
     }
 
     const autoRenew =
@@ -191,7 +223,8 @@ export class BotService {
     try {
       await BotRuntime.start(bot);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Discord login failed";
+      const message =
+        error instanceof Error ? error.message : "Discord login failed";
       await this.writeLog({
         level: LogLevel.error,
         message: `Bot #${bot.id} created, but Discord login failed: ${message}`,
@@ -200,7 +233,7 @@ export class BotService {
       });
       throw new AdminServiceError(
         502,
-        `Bot #${bot.id} created, but Discord login failed: ${message}`,
+        `Bot #${bot.id} created, but Discord login failed: ${message}`
       );
     }
 
@@ -222,7 +255,7 @@ export class BotService {
   static async update(
     actor: BotActor,
     id: number,
-    input: UpdateBotInput,
+    input: UpdateBotInput
   ): Promise<AdminBotDetail> {
     await this.requireMutable(actor);
     const existing = await this.requireBot(actor, id);
@@ -230,17 +263,20 @@ export class BotService {
       throw new AdminServiceError(403, "Bot is disabled");
     }
 
-    const method = input.notificationMethod?.trim() || existing.preferredNotificationMethod;
+    const method =
+      input.notificationMethod?.trim() || existing.preferredNotificationMethod;
     if (!(method in NotificationMethod)) {
       throw new AdminServiceError(400, "notificationMethod is invalid");
     }
 
     const guildId =
-      input.guildId !== undefined ? input.guildId.trim() : (existing.guildId ?? "");
+      input.guildId !== undefined
+        ? input.guildId.trim()
+        : existing.guildId ?? "";
     const discordChannelId =
       input.channelId !== undefined
         ? input.channelId.trim()
-        : (existing.discordChannelId ?? "");
+        : existing.discordChannelId ?? "";
     if (!guildId && !discordChannelId) {
       throw new AdminServiceError(400, "guildId or channelId is required");
     }
@@ -256,7 +292,10 @@ export class BotService {
         throw new AdminServiceError(400, "expiresAt is invalid");
       }
     } else if (actor.role === "user" && input.expiresAt !== undefined) {
-      throw new AdminServiceError(403, "Users cannot change expiresAt; use renew");
+      throw new AdminServiceError(
+        403,
+        "Users cannot change expiresAt; use renew"
+      );
     }
 
     let owner = existing.owner;
@@ -277,13 +316,19 @@ export class BotService {
     const telegramBotToken =
       input.telegramBotToken !== undefined
         ? input.telegramBotToken.trim()
-        : (existing.telegramBotToken ?? "");
+        : existing.telegramBotToken ?? "";
     const telegramChatId =
       input.telegramChatId !== undefined
         ? input.telegramChatId.trim()
-        : (existing.telegramChatId ?? "");
-    if (method === NotificationMethod.telegram && (!telegramBotToken || !telegramChatId)) {
-      throw new AdminServiceError(400, "telegramBotToken and telegramChatId are required");
+        : existing.telegramChatId ?? "";
+    if (
+      method === NotificationMethod.telegram &&
+      (!telegramBotToken || !telegramChatId)
+    ) {
+      throw new AdminServiceError(
+        400,
+        "telegramBotToken and telegramChatId are required"
+      );
     }
 
     const discordToken = input.discordToken?.trim() ?? "";
@@ -305,7 +350,9 @@ export class BotService {
         expiresAt,
         guildId: guildId || null,
         discordChannelId: discordChannelId || null,
-        ...(typeof input.autoRenew === "boolean" ? { autoRenew: input.autoRenew } : {}),
+        ...(typeof input.autoRenew === "boolean"
+          ? { autoRenew: input.autoRenew }
+          : {}),
         ...(discordToken ? { discordToken } : {}),
         ...(input.telegramBotToken !== undefined
           ? { telegramBotToken: telegramBotToken || null }
@@ -332,14 +379,18 @@ export class BotService {
           where: { id },
           data: { status: BotStatus.stopped, isActive: false },
         });
-        const reason = error instanceof Error ? error.message : "Discord login failed";
+        const reason =
+          error instanceof Error ? error.message : "Discord login failed";
         await this.writeLog({
           level: LogLevel.error,
           message: `Bot #${id} updated, but reconnect failed: ${reason}`,
           botId: id,
           ...(userId ? { userId } : {}),
         });
-        throw new AdminServiceError(502, `Saved, but Discord reconnect failed: ${reason}`);
+        throw new AdminServiceError(
+          502,
+          `Saved, but Discord reconnect failed: ${reason}`
+        );
       }
     }
 
@@ -375,13 +426,17 @@ export class BotService {
     actor: BotActor,
     id: number,
     status: string,
-    message?: string,
+    message?: string
   ): Promise<AdminBot> {
     await this.requireMutable(actor);
     if (!Number.isInteger(id) || !(status in BotStatus)) {
       throw new AdminServiceError(400, "Bot id or status is invalid");
     }
-    if (actor.role === "user" && !userHalt.has(status) && status !== BotStatus.running) {
+    if (
+      actor.role === "user" &&
+      !userHalt.has(status) &&
+      status !== BotStatus.running
+    ) {
       throw new AdminServiceError(403, "Cannot disable a bot");
     }
 
@@ -404,7 +459,8 @@ export class BotService {
       try {
         await BotRuntime.start(bot);
       } catch (error) {
-        const reason = error instanceof Error ? error.message : "Discord login failed";
+        const reason =
+          error instanceof Error ? error.message : "Discord login failed";
         await this.writeLog({
           level: LogLevel.error,
           message: `Bot #${id} failed to connect: ${reason}`,
@@ -429,7 +485,9 @@ export class BotService {
       level: next === BotStatus.disabled ? LogLevel.warn : LogLevel.info,
       message:
         message ??
-        (next === BotStatus.running ? `Bot #${id} connected` : `Bot #${id} marked ${next}`),
+        (next === BotStatus.running
+          ? `Bot #${id} connected`
+          : `Bot #${id} marked ${next}`),
       botId: id,
       ...(bot.userId ? { userId: bot.userId } : {}),
     });
@@ -437,11 +495,16 @@ export class BotService {
     return AdminUtils.serializeBot(updated);
   }
 
-  static async listLogs(actor: BotActor, query: ListLogsQuery): Promise<AdminLog[]> {
+  static async listLogs(
+    actor: BotActor,
+    query: ListLogsQuery
+  ): Promise<AdminLog[]> {
     const q = query.q?.trim() ?? "";
     const level = query.level?.trim() ?? "";
     const botId =
-      query.botId !== undefined && Number.isInteger(query.botId) && query.botId > 0
+      query.botId !== undefined &&
+      Number.isInteger(query.botId) &&
+      query.botId > 0
         ? query.botId
         : undefined;
     if (actor.role === "user" && botId) {
@@ -454,8 +517,8 @@ export class BotService {
       ...(actor.role === "user"
         ? { bot: { userId: actor.userId } }
         : query.userId
-          ? { userId: query.userId }
-          : {}),
+        ? { userId: query.userId }
+        : {}),
       ...(q
         ? {
             OR: [

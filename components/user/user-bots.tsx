@@ -317,7 +317,9 @@ export function UserBots() {
                     }`}
                   >
                     <p className="text-[10px] tracking-[0.2em] text-muted-foreground uppercase">
-                      {canAfford ? "You will be charged" : "Cannot create — short on credits"}
+                      {canAfford
+                        ? "You will be charged"
+                        : "Cannot create — short on credits"}
                     </p>
                     <div className="flex items-end justify-between gap-3">
                       <div>

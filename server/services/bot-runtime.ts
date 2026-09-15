@@ -45,7 +45,8 @@ function toConfig(bot: LiveBot): Config {
 }
 
 function loginError(error: unknown, token: string) {
-  const message = error instanceof Error ? error.message : "Discord login failed";
+  const message =
+    error instanceof Error ? error.message : "Discord login failed";
   return token ? message.replaceAll(token, "[redacted]") : message;
 }
 
@@ -92,7 +93,10 @@ export class BotRuntime {
         await prisma.activityLog.create({
           data: {
             level: LogLevel.error,
-            message: `Bot #${bot.id} failed to resume: ${loginError(error, bot.discordToken)}`,
+            message: `Bot #${bot.id} failed to resume: ${loginError(
+              error,
+              bot.discordToken
+            )}`,
             botId: bot.id,
             ...(bot.userId ? { userId: bot.userId } : {}),
           },
@@ -145,7 +149,7 @@ export class BotRuntime {
   private static async writeActivity(
     bot: LiveBot,
     level: "info" | "warn" | "error",
-    message: string,
+    message: string
   ) {
     try {
       await prisma.activityLog.create({
@@ -157,7 +161,10 @@ export class BotRuntime {
         },
       });
     } catch (error) {
-      AppLogger.error("Failed to write Discord activity log", { error, botId: bot.id });
+      AppLogger.error("Failed to write Discord activity log", {
+        error,
+        botId: bot.id,
+      });
     }
   }
 
