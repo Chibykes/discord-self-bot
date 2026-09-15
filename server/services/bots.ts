@@ -6,6 +6,7 @@ import {
   NotificationMethod,
 } from "@/generated/prisma/enums";
 import prisma from "@/server/lib/prisma";
+import { TokenCrypto } from "@/server/lib/token-crypto";
 import { BillingService } from "@/server/services/billing";
 import { BotRuntime } from "@/server/services/bot-runtime";
 import { SystemUser } from "@/server/services/system-user";
@@ -187,7 +188,7 @@ export class BotService {
         data: {
           owner: user.name,
           userId: user.id,
-          discordToken,
+          discordToken: TokenCrypto.seal(discordToken),
           preferredNotificationMethod: method as NotificationMethod,
           status: BotStatus.stopped,
           isActive: false,
@@ -195,7 +196,9 @@ export class BotService {
           autoRenew,
           ...(discordChannelId ? { discordChannelId } : {}),
           ...(guildId ? { guildId } : {}),
-          ...(telegramBotToken ? { telegramBotToken } : {}),
+          ...(telegramBotToken
+            ? { telegramBotToken: TokenCrypto.seal(telegramBotToken) }
+            : {}),
           ...(telegramChatId ? { telegramChatId } : {}),
         },
       });
@@ -348,9 +351,13 @@ export class BotService {
         ...(typeof input.autoRenew === "boolean"
           ? { autoRenew: input.autoRenew }
           : {}),
-        ...(discordToken ? { discordToken } : {}),
+        ...(discordToken ? { discordToken: TokenCrypto.seal(discordToken) } : {}),
         ...(input.telegramBotToken !== undefined
-          ? { telegramBotToken: telegramBotToken || null }
+          ? {
+              telegramBotToken: telegramBotToken
+                ? TokenCrypto.seal(telegramBotToken)
+                : null,
+            }
           : {}),
         ...(input.telegramChatId !== undefined
           ? { telegramChatId: telegramChatId || null }

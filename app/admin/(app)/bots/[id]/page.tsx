@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft2, Eye, EyeSlash } from "iconsax-react";
+import { ArrowLeft2 } from "iconsax-react";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
 import { BotControls, statusClass } from "@/components/admin/bot-controls";
@@ -56,12 +56,6 @@ function toDatetimeLocal(iso: string | null) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function maskSecret(value: string | null) {
-  if (!value) return "—";
-  if (value.length <= 4) return "••••";
-  return `••••${value.slice(-4)}`;
-}
-
 function formFromBot(bot: AdminBotDetail) {
   return {
     ownerId: bot.ownerId ?? "system",
@@ -70,7 +64,7 @@ function formFromBot(bot: AdminBotDetail) {
     channelId: bot.channelId ?? "",
     discordToken: "",
     notificationMethod: bot.notificationMethod,
-    telegramBotToken: bot.telegramBotToken ?? "",
+    telegramBotToken: "",
     telegramChatId: bot.telegramChatId ?? "",
     expiresAt: toDatetimeLocal(bot.expiresAt),
   };
@@ -98,7 +92,6 @@ export default function AdminBotManagerPage() {
 
   const [form, setForm] = useState<ReturnType<typeof formFromBot> | null>(null);
   const [editOpen, setEditOpen] = useState(false);
-  const [showToken, setShowToken] = useState(false);
 
   function openEdit() {
     if (!bot) return;
@@ -142,7 +135,11 @@ export default function AdminBotManagerPage() {
       toast.error("Channel id is required");
       return;
     }
-    if (telegramMissing(form.notificationMethod, form.telegramBotToken, form.telegramChatId)) {
+    if (
+      telegramMissing(form.notificationMethod, form.telegramBotToken, form.telegramChatId, {
+        allowEmptyToken: bot.hasTelegramBotToken,
+      })
+    ) {
       toast.error("Telegram bot token and chat id are required");
       return;
     }
@@ -299,20 +296,8 @@ export default function AdminBotManagerPage() {
                 <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
                   Discord token
                 </dt>
-                <dd className="mt-1 flex items-center gap-2 font-mono text-sm">
-                  <span>{showToken ? bot.discordToken : maskSecret(bot.discordToken)}</span>
-                  <button
-                    type="button"
-                    aria-label={showToken ? "Hide Discord token" : "Show Discord token"}
-                    onClick={() => setShowToken((value) => !value)}
-                    className="text-muted-foreground hover:text-[var(--accent-brand)]"
-                  >
-                    {showToken ? (
-                      <EyeSlash size={16} color="currentColor" aria-hidden />
-                    ) : (
-                      <Eye size={16} color="currentColor" aria-hidden />
-                    )}
-                  </button>
+                <dd className="mt-1 font-mono text-sm">
+                  {bot.hasDiscordToken ? bot.discordToken : "—"}
                 </dd>
               </div>
             </dl>
@@ -394,6 +379,8 @@ export default function AdminBotManagerPage() {
                 onTokenChange={(telegramBotToken) => setForm({ ...form, telegramBotToken })}
                 chatId={form.telegramChatId}
                 onChatIdChange={(telegramChatId) => setForm({ ...form, telegramChatId })}
+                tokenRequired={!bot?.hasTelegramBotToken}
+                tokenHint={bot?.telegramBotToken}
               />
               <div className="space-y-2">
                 <Label htmlFor="expiresAt" className="text-xs tracking-wider uppercase">

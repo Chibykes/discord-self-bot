@@ -1,5 +1,6 @@
 import "server-only";
 
+import { TokenCrypto } from "@/server/lib/token-crypto";
 import { BotStatus, LogLevel } from "@/generated/prisma/enums";
 import Discord from "@/server/lib/discord";
 import prisma from "@/server/lib/prisma";
@@ -29,25 +30,39 @@ const STARTS = globalRuntime.discordStarts ?? new Map<number, Promise<void>>();
 globalRuntime.discordClients = CLIENTS;
 globalRuntime.discordStarts = STARTS;
 
-function toConfig(bot: LiveBot): Config {
+function withOpenedSecrets(bot: LiveBot): LiveBot {
   return {
-    ID: bot.id,
-    OWNER: bot.owner,
-    DISCORD_TOKEN: bot.discordToken,
-    DISCORD_CHANNEL_ID: bot.discordChannelId ?? "",
-    ...(bot.guildId ? { GUILD_ID: bot.guildId } : {}),
-    TELEGRAM_BOT_TOKEN: bot.telegramBotToken,
-    TELEGRAM_CHAT_ID: bot.telegramChatId,
+    ...bot,
+    discordToken: TokenCrypto.open(bot.discordToken),
+    telegramBotToken: bot.telegramBotToken
+      ? TokenCrypto.open(bot.telegramBotToken)
+      : null,
+  };
+}
+
+function toConfig(bot: LiveBot): Config {
+  const opened = withOpenedSecrets(bot);
+  return {
+    ID: opened.id,
+    OWNER: opened.owner,
+    DISCORD_TOKEN: opened.discordToken,
+    DISCORD_CHANNEL_ID: opened.discordChannelId ?? "",
+    ...(opened.guildId ? { GUILD_ID: opened.guildId } : {}),
+    TELEGRAM_BOT_TOKEN: opened.telegramBotToken,
+    TELEGRAM_CHAT_ID: opened.telegramChatId,
     PREFERRED_NOTIFICATION_METHOD:
-      bot.preferredNotificationMethod === "telegram" ? "telegram" : "discord",
-    EXPIRES_AT: bot.expiresAt?.toISOString() ?? null,
+      opened.preferredNotificationMethod === "telegram" ? "telegram" : "discord",
+    EXPIRES_AT: opened.expiresAt?.toISOString() ?? null,
   };
 }
 
 function loginError(error: unknown, token: string) {
   const message =
     error instanceof Error ? error.message : "Discord login failed";
-  return token ? message.replaceAll(token, "[redacted]") : message;
+  const plain = TokenCrypto.isEncrypted(token)
+    ? TokenCrypto.open(token)
+    : token;
+  return plain ? message.replaceAll(plain, "[redacted]") : message;
 }
 
 export class BotRuntime {
@@ -106,7 +121,8 @@ export class BotRuntime {
   }
 
   private static async connect(bot: LiveBot) {
-    if (!bot.discordToken.trim()) {
+    const discordToken = TokenCrypto.open(bot.discordToken).trim();
+    if (!discordToken) {
       throw new Error("Discord token is required");
     }
 

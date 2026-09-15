@@ -1,5 +1,6 @@
 import "server-only";
 
+import { TokenCrypto } from "@/server/lib/token-crypto";
 import type { BotRecord, LogRecord, UserRecord } from "@/server/types";
 
 export class AdminUtils {
@@ -48,9 +49,11 @@ export class AdminUtils {
   static serializeBotDetail(bot: BotRecord) {
     return {
       ...this.serializeBot(bot),
-      discordToken: bot.discordToken,
-      telegramBotToken: bot.telegramBotToken,
+      discordToken: TokenCrypto.mask(bot.discordToken) ?? "",
+      telegramBotToken: TokenCrypto.mask(bot.telegramBotToken),
       telegramChatId: bot.telegramChatId,
+      hasDiscordToken: Boolean(bot.discordToken?.trim()),
+      hasTelegramBotToken: Boolean(bot.telegramBotToken?.trim()),
     };
   }
 

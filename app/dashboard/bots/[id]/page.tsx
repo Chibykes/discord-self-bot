@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft2, Eye, EyeSlash } from "iconsax-react";
+import { ArrowLeft2 } from "iconsax-react";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
 import { formatCredits, toStoredCredits } from "@/lib/credits";
@@ -42,12 +42,6 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof ApiError ? error.message : fallback;
 }
 
-function maskSecret(value: string | null) {
-  if (!value) return "—";
-  if (value.length <= 4) return "••••";
-  return `••••${value.slice(-4)}`;
-}
-
 function formFromBot(bot: AdminBotDetail) {
   return {
     space: targetSpaceFromIds(bot.guildId, bot.channelId),
@@ -55,7 +49,7 @@ function formFromBot(bot: AdminBotDetail) {
     channelId: bot.channelId ?? "",
     discordToken: "",
     notificationMethod: bot.notificationMethod,
-    telegramBotToken: bot.telegramBotToken ?? "",
+    telegramBotToken: "",
     telegramChatId: bot.telegramChatId ?? "",
   };
 }
@@ -85,7 +79,6 @@ export default function UserBotPage() {
   const logs = validId ? (logsQuery.data?.logs ?? []) : [];
   const [form, setForm] = useState<ReturnType<typeof formFromBot> | null>(null);
   const [editOpen, setEditOpen] = useState(false);
-  const [showToken, setShowToken] = useState(false);
   const renewCost =
     billing.data?.botPrice.creditsPerPeriod ?? toStoredCredits(10_000);
   const balance = billing.data?.balance ?? me.data?.user.creditBalance ?? 0;
@@ -127,7 +120,11 @@ export default function UserBotPage() {
       toast.error("Channel id is required");
       return;
     }
-    if (telegramMissing(form.notificationMethod, form.telegramBotToken, form.telegramChatId)) {
+    if (
+      telegramMissing(form.notificationMethod, form.telegramBotToken, form.telegramChatId, {
+        allowEmptyToken: bot.hasTelegramBotToken,
+      })
+    ) {
       toast.error("Telegram bot token and chat id are required");
       return;
     }
@@ -317,20 +314,8 @@ export default function UserBotPage() {
               <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
                 Discord token
               </dt>
-              <dd className="mt-1 flex items-center gap-2 font-mono text-sm">
-                <span>{showToken ? bot.discordToken : maskSecret(bot.discordToken)}</span>
-                <button
-                  type="button"
-                  aria-label={showToken ? "Hide Discord token" : "Show Discord token"}
-                  onClick={() => setShowToken((value) => !value)}
-                  className="text-muted-foreground hover:text-[var(--accent-brand)]"
-                >
-                  {showToken ? (
-                    <EyeSlash size={16} color="currentColor" aria-hidden />
-                  ) : (
-                    <Eye size={16} color="currentColor" aria-hidden />
-                  )}
-                </button>
+              <dd className="mt-1 font-mono text-sm">
+                {bot.hasDiscordToken ? bot.discordToken : "—"}
               </dd>
             </div>
           </dl>
@@ -390,6 +375,8 @@ export default function UserBotPage() {
                 onTokenChange={(telegramBotToken) => setForm({ ...form, telegramBotToken })}
                 chatId={form.telegramChatId}
                 onChatIdChange={(telegramChatId) => setForm({ ...form, telegramChatId })}
+                tokenRequired={!bot?.hasTelegramBotToken}
+                tokenHint={bot?.telegramBotToken}
               />
             </div>
           ) : null}

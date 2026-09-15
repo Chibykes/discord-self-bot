@@ -43,6 +43,8 @@ export type AdminBotDetail = AdminBot & {
   discordToken: string;
   telegramBotToken: string | null;
   telegramChatId: string | null;
+  hasDiscordToken: boolean;
+  hasTelegramBotToken: boolean;
 };
 
 export type AdminLog = {

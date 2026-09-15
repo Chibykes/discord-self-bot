@@ -28,9 +28,12 @@ export type AdminBot = {
 };
 
 export type AdminBotDetail = AdminBot & {
+  /** Masked hint only — never the raw secret. */
   discordToken: string;
   telegramBotToken: string | null;
   telegramChatId: string | null;
+  hasDiscordToken: boolean;
+  hasTelegramBotToken: boolean;
 };
 
 export type AdminLog = {
