@@ -19,6 +19,12 @@ export class ClerkUser {
     try {
       const user = await this.current();
       if (!user) return { user: null, response: HttpResponse.unauthorized() };
+      if (user.disabled) {
+        return {
+          user: null,
+          response: HttpResponse.error(403, "Account disabled"),
+        };
+      }
       return { user, response: null };
     } catch (error) {
       if (error instanceof ClerkSyncError) {

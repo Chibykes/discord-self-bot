@@ -56,6 +56,32 @@ export class PaystackService {
     );
   }
 
+  private static assertPaidMatchesDeposit(
+    deposit: { fiatAmount: number; fiatCode: string },
+    paid: { amount?: number; currency?: string; reference: string },
+  ) {
+    const paidKobo = Number(paid.amount);
+    const expectedKobo = Math.round(deposit.fiatAmount * 100);
+    if (Number.isFinite(paidKobo) && paidKobo < expectedKobo) {
+      AppLogger.warn("Paystack amount mismatch", {
+        reference: paid.reference,
+        paidKobo,
+        expectedKobo,
+      });
+      throw new AdminServiceError(409, "Paid amount does not match deposit");
+    }
+
+    const currency = (paid.currency ?? "").toUpperCase();
+    if (currency && currency !== deposit.fiatCode.toUpperCase()) {
+      AppLogger.warn("Paystack currency mismatch", {
+        reference: paid.reference,
+        paidCurrency: currency,
+        expectedCurrency: deposit.fiatCode,
+      });
+      throw new AdminServiceError(409, "Paid currency does not match deposit");
+    }
+  }
+
   static verifySignature(rawBody: string, signature: string | null) {
     const secret = this.webhookSecret();
     if (!secret || !signature) return false;
@@ -306,20 +332,11 @@ export class PaystackService {
     }
 
     const paidKobo = Number(payload.data.amount);
-    const expectedKobo = Math.round(deposit.fiatAmount * 100);
-    if (Number.isFinite(paidKobo) && paidKobo < expectedKobo) {
-      AppLogger.warn("Paystack verify amount mismatch", {
-        reference,
-        paidKobo,
-        expectedKobo,
-      });
-      throw new AdminServiceError(409, "Paid amount does not match deposit");
-    }
-
-    const currency = (payload.data.currency ?? "").toUpperCase();
-    if (currency && currency !== deposit.fiatCode.toUpperCase()) {
-      throw new AdminServiceError(409, "Paid currency does not match deposit");
-    }
+    this.assertPaidMatchesDeposit(deposit, {
+      amount: paidKobo,
+      currency: payload.data.currency,
+      reference,
+    });
 
     const fulfilled = await this.fulfillDeposit(reference, payload as object);
     return {
@@ -372,6 +389,11 @@ export class PaystackService {
     }
 
     try {
+      this.assertPaidMatchesDeposit(deposit, {
+        amount: event.data?.amount,
+        currency: event.data?.currency,
+        reference,
+      });
       const result = await this.fulfillDeposit(reference, event as object);
       return {
         ok: true,
@@ -381,7 +403,7 @@ export class PaystackService {
       };
     } catch (error) {
       if (error instanceof AdminServiceError && error.status === 409) {
-        return { ok: true, skipped: "failed-deposit" };
+        return { ok: true, skipped: "amount-or-currency-mismatch" };
       }
       throw error;
     }
