@@ -1,6 +1,16 @@
 # Target: Ubuntu 24.04 LTS, 1 vCPU, 1GB RAM.
-# Budget (approx): postgres 192M + redis 48M + app 512M + OS/Docker ~250M.
-# Add 2GB swap on the VPS before first boot/build.
+# Budget (approx): postgres 192M + app 512M + OS/Docker ~250M. Redis is opt-in.
+# Add 2GB swap on the VPS before first boot/build (see swap-create.sh).
+#
+# Deploy:  docker compose up -d --build
+# Logs:    docker compose logs -f app
+# Redis:   docker compose --profile cache up -d   (nothing in the app uses it yet)
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
   postgres:
@@ -11,7 +21,7 @@ services:
         required: true
     # Bind localhost only — never expose DB to the public internet.
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     # Low-memory Postgres (shared 1GB host).
@@ -43,6 +53,7 @@ services:
     mem_limit: 192m
     cpus: 0.35
     restart: unless-stopped
+    logging: *logging
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
@@ -52,6 +63,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: discord-self-bot-redis
+    profiles: ["cache"]
     ports:
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
@@ -73,6 +85,7 @@ services:
     mem_limit: 48m
     cpus: 0.10
     restart: unless-stopped
+    logging: *logging
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-changeme}", "ping"]
       interval: 5s
@@ -82,6 +95,8 @@ services:
   app:
     build:
       context: .
+      target: runner
+    image: discord-self-bot:latest
     container_name: discord-self-bot
     env_file:
       - path: ./.env.local
@@ -89,21 +104,24 @@ services:
     environment:
       NODE_ENV: production
       HOSTNAME: 0.0.0.0
-      PORT: 8800
+      # Container port is fixed; host port mapping below is what changes.
+      PORT: 3000
       NODE_OPTIONS: --max-old-space-size=384
-      # Rewrites DATABASE_URL / DIRECT_DATABASE_URL host for compose DNS.
+      # Entrypoint rebuilds DATABASE_URL / DIRECT_DATABASE_URL for compose DNS.
       DATABASE_HOST: postgres
       REDIS_HOST: redis
+      # deploy (apply prisma/migrations) | push | none
+      PRISMA_MIGRATE: deploy
     ports:
-      - "8800:8800"
+      - "8800:3000"
     depends_on:
       postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
     mem_limit: 512m
     cpus: 0.55
     restart: unless-stopped
+    stop_grace_period: 20s
+    logging: *logging
     healthcheck:
       test:
         [
