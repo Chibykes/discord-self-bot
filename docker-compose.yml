@@ -1,14 +1,47 @@
+# Target: Ubuntu 24.04 LTS, 1 vCPU, 1GB RAM.
+# Budget (approx): postgres 192M + redis 48M + app 512M + OS/Docker ~250M.
+# Add 2GB swap on the VPS before first boot/build.
+
 services:
   postgres:
     image: postgres:16-alpine
     container_name: discord-self-bot-postgres
     env_file:
-      - path: ./.env
+      - path: ./.env.local
         required: true
+    # Bind localhost only — never expose DB to the public internet.
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    # Low-memory Postgres (shared 1GB host).
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - effective_cache_size=192MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - max_connections=40
+      - -c
+      - wal_buffers=2MB
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - huge_pages=off
+      - -c
+      - min_wal_size=32MB
+      - -c
+      - max_wal_size=128MB
+    shm_size: 64mb
+    mem_limit: 192m
+    cpus: 0.35
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
@@ -24,13 +57,21 @@ services:
     volumes:
       - redis_data:/data
     command:
-      [
-        "redis-server",
-        "--appendonly",
-        "yes",
-        "--requirepass",
-        "${REDIS_PASSWORD:-changeme}",
-      ]
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - ${REDIS_PASSWORD:-changeme}
+      - --maxmemory
+      - 32mb
+      - --maxmemory-policy
+      - allkeys-lru
+      - --save
+      - ""
+      - --tcp-backlog
+      - "128"
+    mem_limit: 48m
+    cpus: 0.10
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-changeme}", "ping"]
@@ -43,19 +84,25 @@ services:
       context: .
     container_name: discord-self-bot
     env_file:
-      - path: ./.env
+      - path: ./.env.local
         required: true
     environment:
       NODE_ENV: production
       HOSTNAME: 0.0.0.0
-      PORT: 3000
-      # Rewrites DATABASE_URL host from 127.0.0.1 to the compose service.
+      PORT: 8800
+      NODE_OPTIONS: --max-old-space-size=384
+      # Rewrites DATABASE_URL / DIRECT_DATABASE_URL host for compose DNS.
       DATABASE_HOST: postgres
+      REDIS_HOST: redis
     ports:
-      - "3000:3000"
+      - "8800:8800"
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+    mem_limit: 512m
+    cpus: 0.55
     restart: unless-stopped
     healthcheck:
       test:
@@ -65,10 +112,10 @@ services:
           "-e",
           "fetch('http://127.0.0.1:3000/api/v1/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
         ]
-      interval: 10s
+      interval: 15s
       timeout: 5s
       retries: 10
-      start_period: 40s
+      start_period: 60s
 
 volumes:
   postgres_data:

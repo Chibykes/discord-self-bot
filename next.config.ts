@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Smaller runtime image for 1GB VPS (`node server.js` via docker-entrypoint).
+  output: "standalone",
   serverExternalPackages: [
     "@prisma/client",
     "@prisma/adapter-pg",
