@@ -82,6 +82,7 @@ export class AdminService {
         ...(q
           ? {
               OR: [
+                { id: { contains: q, mode: "insensitive" as const } },
                 { name: { contains: q, mode: "insensitive" as const } },
                 { email: { contains: q, mode: "insensitive" as const } },
               ],

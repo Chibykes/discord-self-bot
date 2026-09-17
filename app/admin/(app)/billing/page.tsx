@@ -8,9 +8,17 @@ import {
   formatCredits,
   fromStoredCredits,
 } from "@/lib/credits";
+import { UserCombobox } from "@/components/admin/user-combobox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Tabs,
   TabsContent,
@@ -60,6 +68,7 @@ export default function AdminBillingPage() {
   const [creditsPerPeriod, setCreditsPerPeriod] = useState("");
   const [periodDays, setPeriodDays] = useState("");
   const [adjustUserId, setAdjustUserId] = useState("");
+  const [adjustKind, setAdjustKind] = useState<"credit" | "debit">("credit");
   const [adjustAmount, setAdjustAmount] = useState("");
   const [adjustNote, setAdjustNote] = useState("");
 
@@ -119,11 +128,12 @@ export default function AdminBillingPage() {
   }
 
   function submitAdjust() {
-    const amount = Number(adjustAmount);
-    if (!adjustUserId.trim() || !Number.isFinite(amount) || amount === 0) {
-      toast.error("userId and non-zero credit amount required");
+    const magnitude = Math.abs(Number(adjustAmount));
+    if (!adjustUserId.trim() || !Number.isFinite(magnitude) || magnitude === 0) {
+      toast.error("Select a user and enter a positive credit amount");
       return;
     }
+    const amount = adjustKind === "debit" ? -magnitude : magnitude;
     adjust.mutate(
       {
         userId: adjustUserId.trim(),
@@ -456,25 +466,41 @@ export default function AdminBillingPage() {
         <TabsContent value="adjust" className="space-y-6">
           <div className="grid gap-4 border border-border bg-[var(--surface)] p-5 sm:grid-cols-2">
             <div className="space-y-2 sm:col-span-2">
-              <Label className="text-xs tracking-wider uppercase">User id</Label>
-              <Input
+              <Label className="text-xs tracking-wider uppercase">User</Label>
+              <UserCombobox
                 value={adjustUserId}
-                onChange={(e) => setAdjustUserId(e.target.value)}
-                className="font-mono"
+                onValueChange={setAdjustUserId}
               />
             </div>
             <div className="space-y-2">
+              <Label className="text-xs tracking-wider uppercase">Type</Label>
+              <Select
+                value={adjustKind}
+                onValueChange={(value) =>
+                  setAdjustKind(value === "debit" ? "debit" : "credit")
+                }
+              >
+                <SelectTrigger className="w-full rounded-none">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="credit">Credit</SelectItem>
+                  <SelectItem value="debit">Debit</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
               <Label className="text-xs tracking-wider uppercase">
-                Amount (+/− Credits, decimals OK)
+                Amount (Credits, decimals OK)
               </Label>
               <Input
                 value={adjustAmount}
                 onChange={(e) => setAdjustAmount(e.target.value)}
                 inputMode="decimal"
-                placeholder="e.g. 10.5 or -2.56"
+                placeholder="e.g. 10.5"
               />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2 sm:col-span-2">
               <Label className="text-xs tracking-wider uppercase">Note</Label>
               <Input
                 value={adjustNote}
@@ -483,7 +509,7 @@ export default function AdminBillingPage() {
             </div>
             <div>
               <Button onClick={submitAdjust} disabled={adjust.isPending}>
-                Apply adjust
+                Apply {adjustKind}
               </Button>
             </div>
           </div>

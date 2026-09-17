@@ -64,6 +64,12 @@ export class WalletService {
         }
       }
 
+      const found = await tx.user.findUnique({
+        where: { id: userId },
+        select: { id: true },
+      });
+      if (!found) throw new AdminServiceError(404, "User not found");
+
       const user = await tx.user.update({
         where: { id: userId },
         data: { creditBalance: { increment: amount } },

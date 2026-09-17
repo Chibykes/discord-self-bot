@@ -5,6 +5,7 @@ import { BillingService } from "@/server/services/billing";
 import { WalletService } from "@/server/services/wallet";
 import { toStoredCredits } from "@/lib/credits";
 import prisma from "@/server/lib/prisma";
+import { AdminServiceError } from "@/server/types";
 import { GeneralUtils } from "@/server/utils";
 import { HttpResponse } from "@/server/utils/http";
 import { RateLimit } from "@/server/utils/rate-limit";
@@ -137,11 +138,27 @@ export class AdminBillingController {
 
   static async adjust(req: Request) {
     const input = await GeneralUtils.readJson(req);
-    const userId = GeneralUtils.text(input.userId);
-    const amount = toStoredCredits(Number(input.amount));
-    const note = GeneralUtils.text(input.note);
     const clientKey = RateLimit.clientKey(req, "admin-adjust");
     return HttpResponse.send(200, async () => {
+      const userId = GeneralUtils.text(input.userId);
+      if (!userId) throw new AdminServiceError(400, "userId is required");
+
+      const rawAmount = Number(input.amount);
+      if (!Number.isFinite(rawAmount) || rawAmount === 0) {
+        throw new AdminServiceError(400, "amount must be a non-zero number");
+      }
+
+      let amount: number;
+      try {
+        amount = toStoredCredits(rawAmount);
+      } catch {
+        throw new AdminServiceError(400, "amount is invalid");
+      }
+      if (amount === 0) {
+        throw new AdminServiceError(400, "amount too small after rounding");
+      }
+
+      const note = GeneralUtils.text(input.note);
       const result = await WalletService.adjust(userId, amount, {
         note: note || null,
         source: "admin_billing_adjust",

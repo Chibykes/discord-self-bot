@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
+import { UserCombobox } from "@/components/admin/user-combobox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -32,7 +33,7 @@ import {
 } from "@/components/bots/telegram-fields";
 import { BotNotesLine, NotesField, notesPayload } from "@/components/bots/notes-field";
 import { useCreateBot, useSetBotStatus } from "@/services/admin/mutations";
-import { useAdminBots, useAdminUsers } from "@/services/admin/queries";
+import { useAdminBots } from "@/services/admin/queries";
 import type { BotStatusAction } from "@/services/admin/types";
 
 const EXPIRY_PRESETS = [30, 60, 90] as const;
@@ -63,11 +64,9 @@ export default function AdminBotsPage() {
   const [expiresAt, setExpiresAt] = useState("");
 
   const botsQuery = useAdminBots({ q: query.trim() || undefined });
-  const usersQuery = useAdminUsers();
   const createBot = useCreateBot();
   const setStatus = useSetBotStatus();
   const bots = botsQuery.data?.bots ?? [];
-  const owners = (usersQuery.data?.users ?? []).filter((user) => !user.disabled);
 
   function changeStatus(id: number, action: BotStatusAction | "pause") {
     if (action === "pause") return;
@@ -183,19 +182,14 @@ export default function AdminBotsPage() {
                   <Label htmlFor="owner" className="text-xs tracking-wider uppercase">
                     Owner
                   </Label>
-                  <Select value={ownerId} onValueChange={setOwnerId}>
-                    <SelectTrigger id="owner" className="w-full rounded-none">
-                      <SelectValue placeholder="System" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="system">System</SelectItem>
-                      {owners.map((user) => (
-                        <SelectItem key={user.id} value={user.id}>
-                          {user.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <UserCombobox
+                    id="owner"
+                    value={ownerId}
+                    onValueChange={setOwnerId}
+                    allowSystem
+                    excludeDisabled
+                    placeholder="System (default)"
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="discordToken" className="text-xs tracking-wider uppercase">
