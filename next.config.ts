@@ -1,8 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Smaller runtime image for 1GB VPS (`node server.js` via docker-entrypoint).
+  // 1 vCPU / 1GB VPS: standalone runtime, single webpack worker, lower peak RAM.
   output: "standalone",
+  productionBrowserSourceMaps: false,
+  experimental: {
+    cpus: 1,
+    webpackMemoryOptimizations: true,
+  },
   serverExternalPackages: [
     "@prisma/client",
     "@prisma/adapter-pg",
