@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   BotStatus,
+  JoinMessageTemplate,
   LogLevel,
   NotificationMethod,
 } from "@/generated/prisma/enums";
@@ -194,6 +195,11 @@ export class BotService {
     const autoRenew =
       typeof input.autoRenew === "boolean" ? input.autoRenew : true;
     const notes = this.notes(input.notes);
+    const joinMessageTemplate =
+      input.joinMessageTemplate?.trim() || JoinMessageTemplate.standard;
+    if (!(joinMessageTemplate in JoinMessageTemplate)) {
+      throw new AdminServiceError(400, "joinMessageTemplate is invalid");
+    }
 
     const bot = await prisma.$transaction(async (tx) => {
       const created = await tx.bot.create({
@@ -202,6 +208,7 @@ export class BotService {
           userId: user.id,
           discordToken: TokenCrypto.seal(discordToken),
           preferredNotificationMethod: method as NotificationMethod,
+          joinMessageTemplate: joinMessageTemplate as JoinMessageTemplate,
           status: BotStatus.stopped,
           isActive: false,
           expiresAt,
@@ -344,12 +351,21 @@ export class BotService {
 
     const discordToken = input.discordToken?.trim() ?? "";
     const notes = this.notes(input.notes);
+    const joinMessageTemplate =
+      input.joinMessageTemplate !== undefined
+        ? input.joinMessageTemplate.trim() || JoinMessageTemplate.standard
+        : existing.joinMessageTemplate;
+    if (!(joinMessageTemplate in JoinMessageTemplate)) {
+      throw new AdminServiceError(400, "joinMessageTemplate is invalid");
+    }
+
     const configChanged =
       actor.role === "admin" ||
       discordToken.length > 0 ||
       input.channelId !== undefined ||
       input.guildId !== undefined ||
       input.notificationMethod !== undefined ||
+      input.joinMessageTemplate !== undefined ||
       input.telegramBotToken !== undefined ||
       input.telegramChatId !== undefined;
 
@@ -359,6 +375,7 @@ export class BotService {
         owner,
         userId,
         preferredNotificationMethod: method as NotificationMethod,
+        joinMessageTemplate: joinMessageTemplate as JoinMessageTemplate,
         expiresAt,
         guildId: guildId || null,
         discordChannelId: discordChannelId || null,

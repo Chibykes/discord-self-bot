@@ -33,6 +33,7 @@ export type CreateBotRequest = {
   periods?: number;
   autoRenew?: boolean;
   notes?: string;
+  joinMessageTemplate?: string;
 };
 
 export type UpdateBotRequest = {
@@ -46,6 +47,7 @@ export type UpdateBotRequest = {
   expiresAt?: string;
   autoRenew?: boolean;
   notes?: string;
+  joinMessageTemplate?: string;
 };
 
 export type ListLogsParams = {

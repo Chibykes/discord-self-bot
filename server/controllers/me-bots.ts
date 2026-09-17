@@ -54,6 +54,9 @@ export class MeBotsController {
           ? { autoRenew: input.autoRenew }
           : {}),
         ...("notes" in input ? { notes: GeneralUtils.text(input.notes) } : {}),
+        ...("joinMessageTemplate" in input
+          ? { joinMessageTemplate: GeneralUtils.text(input.joinMessageTemplate) }
+          : {}),
       }),
     }));
   }
@@ -96,6 +99,9 @@ export class MeBotsController {
           ? { autoRenew: input.autoRenew }
           : {}),
         ...("notes" in input ? { notes: GeneralUtils.text(input.notes) } : {}),
+        ...("joinMessageTemplate" in input
+          ? { joinMessageTemplate: GeneralUtils.text(input.joinMessageTemplate) }
+          : {}),
       }),
     }));
   }

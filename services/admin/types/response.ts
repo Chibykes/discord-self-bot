@@ -21,6 +21,7 @@ export type AdminBot = {
   channelId: string | null;
   status: string;
   notificationMethod: string;
+  joinMessageTemplate: string;
   expiresAt: string | null;
   autoRenew: boolean;
   isActive: boolean;

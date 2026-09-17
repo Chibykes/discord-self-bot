@@ -32,5 +32,6 @@ export interface Config {
   TELEGRAM_BOT_TOKEN?: string | null;
   TELEGRAM_CHAT_ID?: string | null;
   PREFERRED_NOTIFICATION_METHOD?: "discord" | "telegram";
+  JOIN_MESSAGE_TEMPLATE?: "standard" | "legacy";
   EXPIRES_AT?: string | null;
 }

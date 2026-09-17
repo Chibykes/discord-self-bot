@@ -15,6 +15,11 @@ import {
   telegramPayload,
 } from "@/components/bots/telegram-fields";
 import { NotesField, notesPayload } from "@/components/bots/notes-field";
+import {
+  JoinMessageTemplateField,
+  joinMessageTemplatePayload,
+  type JoinMessageTemplate,
+} from "@/components/bots/join-message-template-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -50,6 +55,9 @@ function formFromBot(bot: AdminBotDetail) {
     channelId: bot.channelId ?? "",
     discordToken: "",
     notificationMethod: bot.notificationMethod,
+    joinMessageTemplate: (bot.joinMessageTemplate === "legacy"
+      ? "legacy"
+      : "standard") as JoinMessageTemplate,
     telegramBotToken: "",
     telegramChatId: bot.telegramChatId ?? "",
     notes: bot.notes ?? "",
@@ -139,6 +147,7 @@ export default function UserBotPage() {
         channelId,
         ...telegramPayload(form.notificationMethod, form.telegramBotToken, form.telegramChatId),
         ...notesPayload(form.notes),
+        ...joinMessageTemplatePayload(form.joinMessageTemplate),
         ...(form.discordToken.trim() ? { discordToken: form.discordToken.trim() } : {}),
       },
       {
@@ -272,6 +281,14 @@ export default function UserBotPage() {
             </div>
             <div>
               <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
+                Join message
+              </dt>
+              <dd className="mt-1 text-sm tracking-wider uppercase">
+                {bot.joinMessageTemplate}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
                 Expires
               </dt>
               <dd className="mt-1 text-sm">
@@ -388,6 +405,12 @@ export default function UserBotPage() {
                 onChatIdChange={(telegramChatId) => setForm({ ...form, telegramChatId })}
                 tokenRequired={!bot?.hasTelegramBotToken}
                 tokenHint={bot?.telegramBotToken}
+              />
+              <JoinMessageTemplateField
+                value={form.joinMessageTemplate}
+                onChange={(joinMessageTemplate) =>
+                  setForm({ ...form, joinMessageTemplate })
+                }
               />
               <NotesField
                 value={form.notes}

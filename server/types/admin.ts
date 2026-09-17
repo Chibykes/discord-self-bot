@@ -33,6 +33,7 @@ export type AdminBot = {
   channelId: string | null;
   status: string;
   notificationMethod: string;
+  joinMessageTemplate: string;
   expiresAt: string | null;
   autoRenew: boolean;
   isActive: boolean;
@@ -101,6 +102,7 @@ export type CreateBotInput = {
   periods?: number;
   autoRenew?: boolean;
   notes?: string;
+  joinMessageTemplate?: string;
 };
 
 export type UpdateBotInput = {
@@ -114,6 +116,7 @@ export type UpdateBotInput = {
   expiresAt?: string;
   autoRenew?: boolean;
   notes?: string;
+  joinMessageTemplate?: string;
 };
 
 export type ListLogsQuery = ListQuery & {
@@ -148,6 +151,7 @@ export type BotRecord = {
   telegramChatId: string | null;
   status: string;
   preferredNotificationMethod: string;
+  joinMessageTemplate: string;
   expiresAt: Date | null;
   autoRenew: boolean;
   notes: string | null;

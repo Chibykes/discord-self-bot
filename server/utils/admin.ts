@@ -39,6 +39,7 @@ export class AdminUtils {
       channelId: bot.discordChannelId,
       status: bot.status,
       notificationMethod: bot.preferredNotificationMethod,
+      joinMessageTemplate: bot.joinMessageTemplate,
       expiresAt: bot.expiresAt?.toISOString() ?? null,
       autoRenew: bot.autoRenew,
       isActive: bot.isActive,

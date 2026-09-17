@@ -121,9 +121,7 @@ export default class Discord {
   private notificationGuildName() {
     const identity = this.identity();
     const label =
-      identity?.displayName?.trim() ||
-      identity?.username?.trim() ||
-      "User";
+      identity?.displayName?.trim() || identity?.username?.trim() || "User";
     const suffix = " Server";
     const maxLabel = Math.max(1, 100 - suffix.length);
     return `${label.slice(0, maxLabel)}${suffix}`;
@@ -157,7 +155,7 @@ export default class Discord {
       this.client.guilds.cache.find(
         (guild) =>
           guild.ownerId === this.client.user?.id &&
-          guild.name.toLowerCase() === expectedName.toLowerCase(),
+          guild.name.toLowerCase() === expectedName.toLowerCase()
       ) ?? null;
 
     let guild = owned;
@@ -230,7 +228,8 @@ export default class Discord {
       switch (this.config.PREFERRED_NOTIFICATION_METHOD) {
         case "discord": {
           const channelOnly = Boolean(
-            this.config.DISCORD_CHANNEL_ID?.trim() && !this.config.GUILD_ID?.trim(),
+            this.config.DISCORD_CHANNEL_ID?.trim() &&
+              !this.config.GUILD_ID?.trim()
           );
 
           if (!channelOnly && !this.isGuildProvided()) {
@@ -247,7 +246,7 @@ export default class Discord {
             }
           } else {
             channelToSendMessage = this.client.channels.cache.get(
-              this.config.DISCORD_CHANNEL_ID,
+              this.config.DISCORD_CHANNEL_ID
             ) as TextChannel | undefined;
           }
 
@@ -347,9 +346,7 @@ export default class Discord {
 
       // Channel-only mode: only alert for the configured destination when monitoring
       // a single guild is not applicable — throttle join floods instead.
-      if (
-        !RateLimit.allow(`join-notify:${this.config.ID}`, 30, 60_000)
-      ) {
+      if (!RateLimit.allow(`join-notify:${this.config.ID}`, 30, 60_000)) {
         this.record("warn", "Join notification rate limited", {
           guildId,
           userId,
@@ -387,10 +384,17 @@ export default class Discord {
         }
       }
 
+      // const message =
+      //   `:bust_in_silhouette: **User:**       \`${username}\`\n` +
+      //   `:id: **ID:**            \`${userId}\`\n` +
+      //   `:round_pushpin: **Server:**   \`${guildName}\``;
+
       const message =
-        `:bust_in_silhouette: **User:**       \`${username}\`\n` +
-        `:id: **ID:**            \`${userId}\`\n` +
-        `:round_pushpin: **Server:**   \`${guildName}\``;
+        this.config.JOIN_MESSAGE_TEMPLATE === "legacy"
+          ? `A new member, ${member.user.tag}, has joined the server: ${member.guild.name}`
+          : `:bust_in_silhouette: **User:**       ${username}\n` +
+            `:id: **ID:**            ${userId}\n` +
+            `:round_pushpin: **Server:**   ${guildName}`;
 
       await this.sendMessage(message, guildName);
       this.record("info", "Guild member join notification dispatched", {

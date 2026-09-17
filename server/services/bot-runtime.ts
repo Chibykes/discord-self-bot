@@ -17,6 +17,7 @@ type LiveBot = {
   telegramBotToken: string | null;
   telegramChatId: string | null;
   preferredNotificationMethod: string;
+  joinMessageTemplate: string;
   expiresAt: Date | null;
 };
 
@@ -52,6 +53,8 @@ function toConfig(bot: LiveBot): Config {
     TELEGRAM_CHAT_ID: opened.telegramChatId,
     PREFERRED_NOTIFICATION_METHOD:
       opened.preferredNotificationMethod === "telegram" ? "telegram" : "discord",
+    JOIN_MESSAGE_TEMPLATE:
+      opened.joinMessageTemplate === "legacy" ? "legacy" : "standard",
     EXPIRES_AT: opened.expiresAt?.toISOString() ?? null,
   };
 }

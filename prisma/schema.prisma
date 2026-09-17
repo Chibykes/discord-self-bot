@@ -12,6 +12,11 @@ enum NotificationMethod {
   telegram
 }
 
+enum JoinMessageTemplate {
+  standard
+  legacy
+}
+
 enum BotStatus {
   running
   stopped
@@ -74,6 +79,7 @@ model Bot {
   telegramBotToken            String?             @map("telegram_bot_token")
   telegramChatId              String?             @map("telegram_chat_id")
   preferredNotificationMethod NotificationMethod  @default(discord) @map("preferred_notification_method")
+  joinMessageTemplate         JoinMessageTemplate @default(standard) @map("join_message_template")
   status                      BotStatus           @default(stopped)
   expiresAt                   DateTime?           @map("expires_at")
   autoRenew                   Boolean             @default(true) @map("auto_renew")

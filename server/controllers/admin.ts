@@ -81,6 +81,9 @@ export default class AdminController {
         telegramChatId: GeneralUtils.text(input.telegramChatId),
         expiresAt: GeneralUtils.text(input.expiresAt),
         ...("notes" in input ? { notes: GeneralUtils.text(input.notes) } : {}),
+        ...("joinMessageTemplate" in input
+          ? { joinMessageTemplate: GeneralUtils.text(input.joinMessageTemplate) }
+          : {}),
       }),
     }));
   }
@@ -114,6 +117,9 @@ export default class AdminController {
           ? { expiresAt: GeneralUtils.text(input.expiresAt) }
           : {}),
         ...("notes" in input ? { notes: GeneralUtils.text(input.notes) } : {}),
+        ...("joinMessageTemplate" in input
+          ? { joinMessageTemplate: GeneralUtils.text(input.joinMessageTemplate) }
+          : {}),
       }),
     }));
   }
