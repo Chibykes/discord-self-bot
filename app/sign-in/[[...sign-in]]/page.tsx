@@ -2,10 +2,9 @@ import { SignIn } from "@clerk/nextjs";
 import Link from "next/link";
 import { ThemePicker } from "@/components/admin/theme-picker";
 import { Brand } from "@/components/site/brand";
+import { isClerkEnabled } from "@/lib/clerk";
 
-const hasClerkKeys =
-  Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) &&
-  Boolean(process.env.CLERK_SECRET_KEY);
+export const dynamic = "force-dynamic";
 
 const clerkAppearance = {
   variables: {
@@ -16,6 +15,8 @@ const clerkAppearance = {
 };
 
 export default function SignInPage() {
+  const hasClerkKeys = isClerkEnabled();
+
   return (
     <div className="bg-grid flex min-h-screen flex-col">
       <header className="flex items-center justify-between border-b border-border px-6 py-5">

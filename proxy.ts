@@ -1,16 +1,13 @@
 import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import type { NextFetchEvent, NextRequest } from "next/server";
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { ADMIN_SESSION_COOKIE } from "@/lib/constants";
 import { verifyAdminSessionToken } from "@/lib/admin-auth-edge";
+import { isClerkEnabled } from "@/lib/clerk";
 
 const isUserDashboard = createRouteMatcher(["/dashboard(.*)"]);
 const isAdminApp = createRouteMatcher(["/admin(.*)"]);
 const isAdminLogin = createRouteMatcher(["/admin/login"]);
-
-const hasClerkKeys =
-  Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) &&
-  Boolean(process.env.CLERK_SECRET_KEY);
 
 async function adminGuard(req: NextRequest) {
   if (!isAdminApp(req) || isAdminLogin(req)) return null;
@@ -24,24 +21,37 @@ async function adminGuard(req: NextRequest) {
   return NextResponse.redirect(loginUrl);
 }
 
-export default hasClerkKeys
-  ? clerkMiddleware(async (auth, req) => {
-      const redirect = await adminGuard(req);
-      if (redirect) return redirect;
-      if (isUserDashboard(req)) {
-        await auth.protect();
-      }
-    })
-  : async function proxy(req: NextRequest) {
-      const redirect = await adminGuard(req);
-      if (redirect) return redirect;
-      if (isUserDashboard(req)) {
-        const signIn = new URL("/sign-in", req.url);
-        signIn.searchParams.set("redirect_url", req.nextUrl.pathname);
-        return NextResponse.redirect(signIn);
-      }
-      return NextResponse.next();
-    };
+const withClerk = clerkMiddleware(
+  async (auth, req) => {
+    const redirect = await adminGuard(req);
+    if (redirect) return redirect;
+    if (isUserDashboard(req)) {
+      await auth.protect();
+    }
+  },
+  (_req) => ({
+    publishableKey: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
+    secretKey: process.env.CLERK_SECRET_KEY,
+    signInUrl: process.env.NEXT_PUBLIC_CLERK_SIGN_IN_URL || "/sign-in",
+    signUpUrl: process.env.NEXT_PUBLIC_CLERK_SIGN_UP_URL || "/sign-up",
+  }),
+);
+
+async function withoutClerk(req: NextRequest) {
+  const redirect = await adminGuard(req);
+  if (redirect) return redirect;
+  if (isUserDashboard(req)) {
+    const signIn = new URL("/sign-in", req.url);
+    signIn.searchParams.set("redirect_url", req.nextUrl.pathname);
+    return NextResponse.redirect(signIn);
+  }
+  return NextResponse.next();
+}
+
+export default function proxy(req: NextRequest, event: NextFetchEvent) {
+  if (isClerkEnabled()) return withClerk(req, event);
+  return withoutClerk(req);
+}
 
 export const config = {
   matcher: [

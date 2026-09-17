@@ -2,10 +2,9 @@ import Link from "next/link";
 import { Brand } from "@/components/site/brand";
 import { UserAuthControls } from "@/components/site/user-auth";
 import { ThemePicker } from "@/components/admin/theme-picker";
+import { isClerkEnabled } from "@/lib/clerk";
 
-const hasClerkKeys =
-  Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) &&
-  Boolean(process.env.CLERK_SECRET_KEY);
+export const dynamic = "force-dynamic";
 
 const features = [
   {
@@ -34,6 +33,8 @@ const pipeline = [
 ];
 
 export default function HomePage() {
+  const hasClerkKeys = isClerkEnabled();
+
   return (
     <div className="flex min-h-screen flex-1 flex-col">
       <header className="border-b border-border">

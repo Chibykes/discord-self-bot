@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { ClerkProvider } from "@clerk/nextjs";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { getClerkPublishableKey } from "@/lib/clerk";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,11 +12,16 @@ export const metadata: Metadata = {
   description: "Admin console for users, bots, and live activity",
 };
 
-const hasClerkKeys =
-  Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) &&
-  Boolean(process.env.CLERK_SECRET_KEY);
+export default async function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  // Request-time env. Static layout at Docker build has no Clerk keys; nested
+  // /sign-in/* still SSR <SignIn />, which calls useSession and blows up.
+  await connection();
+  const publishableKey = getClerkPublishableKey();
 
-function Providers({ children }: { children: React.ReactNode }) {
   const tree = (
     <QueryProvider>
       <ThemeProvider>
@@ -34,15 +41,6 @@ function Providers({ children }: { children: React.ReactNode }) {
     </QueryProvider>
   );
 
-  if (!hasClerkKeys) return tree;
-  return <ClerkProvider>{tree}</ClerkProvider>;
-}
-
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
   return (
     <html
       lang="en"
@@ -58,7 +56,13 @@ export default function RootLayout({
         />
       </head>
       <body className="flex min-h-full flex-col bg-background text-foreground">
-        <Providers>{children}</Providers>
+        {publishableKey ? (
+          <ClerkProvider publishableKey={publishableKey} dynamic>
+            {tree}
+          </ClerkProvider>
+        ) : (
+          tree
+        )}
       </body>
     </html>
   );
