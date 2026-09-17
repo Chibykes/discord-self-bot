@@ -21,21 +21,13 @@ async function adminGuard(req: NextRequest) {
   return NextResponse.redirect(loginUrl);
 }
 
-const withClerk = clerkMiddleware(
-  async (auth, req) => {
-    const redirect = await adminGuard(req);
-    if (redirect) return redirect;
-    if (isUserDashboard(req)) {
-      await auth.protect();
-    }
-  },
-  (_req) => ({
-    publishableKey: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
-    secretKey: process.env.CLERK_SECRET_KEY,
-    signInUrl: process.env.NEXT_PUBLIC_CLERK_SIGN_IN_URL || "/sign-in",
-    signUpUrl: process.env.NEXT_PUBLIC_CLERK_SIGN_UP_URL || "/sign-up",
-  }),
-);
+const withClerk = clerkMiddleware(async (auth, req) => {
+  const redirect = await adminGuard(req);
+  if (redirect) return redirect;
+  if (isUserDashboard(req)) {
+    await auth.protect();
+  }
+});
 
 async function withoutClerk(req: NextRequest) {
   const redirect = await adminGuard(req);
