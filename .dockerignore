@@ -22,4 +22,4 @@ ecosystem.config.cjs
 **/*.spec.tsx
 tsconfig.tsbuildinfo
 swap-create.sh
-.depricated/
+.depricated
