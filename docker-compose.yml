@@ -67,7 +67,7 @@ services:
     restart: unless-stopped
     init: true
     ports:
-      - "${PORT:-8800}:8800"
+      - "127.0.0.1:${PORT:-8800}:8800"
     env_file:
       - path: .env
         required: false
