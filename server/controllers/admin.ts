@@ -80,6 +80,7 @@ export default class AdminController {
         telegramBotToken: GeneralUtils.text(input.telegramBotToken),
         telegramChatId: GeneralUtils.text(input.telegramChatId),
         expiresAt: GeneralUtils.text(input.expiresAt),
+        ...("notes" in input ? { notes: GeneralUtils.text(input.notes) } : {}),
       }),
     }));
   }
@@ -112,6 +113,7 @@ export default class AdminController {
         ...("expiresAt" in input
           ? { expiresAt: GeneralUtils.text(input.expiresAt) }
           : {}),
+        ...("notes" in input ? { notes: GeneralUtils.text(input.notes) } : {}),
       }),
     }));
   }

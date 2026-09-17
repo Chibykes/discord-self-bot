@@ -53,6 +53,7 @@ export class MeBotsController {
         ...(typeof input.autoRenew === "boolean"
           ? { autoRenew: input.autoRenew }
           : {}),
+        ...("notes" in input ? { notes: GeneralUtils.text(input.notes) } : {}),
       }),
     }));
   }
@@ -94,6 +95,7 @@ export class MeBotsController {
         ...(typeof input.autoRenew === "boolean"
           ? { autoRenew: input.autoRenew }
           : {}),
+        ...("notes" in input ? { notes: GeneralUtils.text(input.notes) } : {}),
       }),
     }));
   }

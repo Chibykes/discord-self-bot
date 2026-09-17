@@ -42,6 +42,7 @@ export class AdminUtils {
       expiresAt: bot.expiresAt?.toISOString() ?? null,
       autoRenew: bot.autoRenew,
       isActive: bot.isActive,
+      notes: bot.notes,
       createdAt: bot.createdAt.toISOString(),
     };
   }

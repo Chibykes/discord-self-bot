@@ -24,6 +24,7 @@ export type AdminBot = {
   expiresAt: string | null;
   autoRenew: boolean;
   isActive: boolean;
+  notes: string | null;
   createdAt: string;
 };
 

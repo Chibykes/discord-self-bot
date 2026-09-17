@@ -28,6 +28,7 @@ export type BotActor = { role: "admin" } | { role: "user"; userId: string };
 const logInclude = { user: { select: { name: true } } } as const;
 
 const userHalt = new Set<string>([BotStatus.running, BotStatus.stopped]);
+const NOTES_MAX = 500;
 
 export class BotService {
   private static async writeLog(input: WriteLogInput) {
@@ -47,6 +48,15 @@ export class BotService {
     if (!user || user.disabled || user.isSystem) {
       throw new AdminServiceError(403, "Account cannot manage bots");
     }
+  }
+
+  private static notes(value: string | undefined) {
+    if (value === undefined) return undefined;
+    const notes = value.trim();
+    if (notes.length > NOTES_MAX) {
+      throw new AdminServiceError(400, `notes is too long (max ${NOTES_MAX})`);
+    }
+    return notes || null;
   }
 
   private static owned(actor: BotActor) {
@@ -95,6 +105,7 @@ export class BotService {
                   mode: "insensitive" as const,
                 },
               },
+              { notes: { contains: q, mode: "insensitive" as const } },
               ...(Number.isInteger(Number(q)) && Number(q) > 0
                 ? [{ id: Number(q) }]
                 : []),
@@ -182,6 +193,7 @@ export class BotService {
 
     const autoRenew =
       typeof input.autoRenew === "boolean" ? input.autoRenew : true;
+    const notes = this.notes(input.notes);
 
     const bot = await prisma.$transaction(async (tx) => {
       const created = await tx.bot.create({
@@ -194,6 +206,7 @@ export class BotService {
           isActive: false,
           expiresAt,
           autoRenew,
+          ...(notes ? { notes } : {}),
           ...(discordChannelId ? { discordChannelId } : {}),
           ...(guildId ? { guildId } : {}),
           ...(telegramBotToken
@@ -330,6 +343,7 @@ export class BotService {
     }
 
     const discordToken = input.discordToken?.trim() ?? "";
+    const notes = this.notes(input.notes);
     const configChanged =
       actor.role === "admin" ||
       discordToken.length > 0 ||
@@ -351,6 +365,7 @@ export class BotService {
         ...(typeof input.autoRenew === "boolean"
           ? { autoRenew: input.autoRenew }
           : {}),
+        ...(notes !== undefined ? { notes } : {}),
         ...(discordToken ? { discordToken: TokenCrypto.seal(discordToken) } : {}),
         ...(input.telegramBotToken !== undefined
           ? {

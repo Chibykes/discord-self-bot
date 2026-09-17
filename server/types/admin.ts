@@ -36,6 +36,7 @@ export type AdminBot = {
   expiresAt: string | null;
   autoRenew: boolean;
   isActive: boolean;
+  notes: string | null;
   createdAt: string;
 };
 
@@ -99,6 +100,7 @@ export type CreateBotInput = {
   expiresAt?: string;
   periods?: number;
   autoRenew?: boolean;
+  notes?: string;
 };
 
 export type UpdateBotInput = {
@@ -111,6 +113,7 @@ export type UpdateBotInput = {
   telegramChatId?: string;
   expiresAt?: string;
   autoRenew?: boolean;
+  notes?: string;
 };
 
 export type ListLogsQuery = ListQuery & {
@@ -147,6 +150,7 @@ export type BotRecord = {
   preferredNotificationMethod: string;
   expiresAt: Date | null;
   autoRenew: boolean;
+  notes: string | null;
   createdAt: Date;
   isActive: boolean;
 };

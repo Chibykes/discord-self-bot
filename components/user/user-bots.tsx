@@ -10,6 +10,7 @@ import {
   telegramMissing,
   telegramPayload,
 } from "@/components/bots/telegram-fields";
+import { BotNotesLine, NotesField, notesPayload } from "@/components/bots/notes-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -60,6 +61,7 @@ export function UserBots() {
   const [notificationMethod, setNotificationMethod] = useState("discord");
   const [telegramBotToken, setTelegramBotToken] = useState("");
   const [telegramChatId, setTelegramChatId] = useState("");
+  const [notes, setNotes] = useState("");
   const [periods, setPeriods] = useState<(typeof PERIODS)[number]>(1);
 
   const me = useMe();
@@ -142,6 +144,7 @@ export function UserBots() {
           telegramBotToken,
           telegramChatId
         ),
+        ...notesPayload(notes),
       },
       {
         onSuccess: (result) => {
@@ -152,6 +155,7 @@ export function UserBots() {
           setNotificationMethod("discord");
           setTelegramBotToken("");
           setTelegramChatId("");
+          setNotes("");
           setPeriods(1);
           setOpen(false);
           toast.success(`Bot #${result.bot.id} created and started`);
@@ -181,7 +185,7 @@ export function UserBots() {
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search discord, id, guild"
+            placeholder="Search discord, id, guild, notes"
             className="sm:w-64"
             aria-label="Search bots"
           />
@@ -372,6 +376,7 @@ export function UserBots() {
                     )}
                   </div>
                 </div>
+                <NotesField value={notes} onChange={setNotes} />
               </div>
               <SheetFooter>
                 <Button
@@ -437,6 +442,7 @@ export function UserBots() {
                     ? `@${bot.discordUsername}`
                     : "Waiting for login"}
                 </p>
+                <BotNotesLine notes={bot.notes} className="mt-0.5" />
               </div>
               <p className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
                 {bot.guildId ? (
@@ -529,6 +535,7 @@ export function UserBots() {
                       {bot.guildId || bot.channelId || "—"}
                     </span>
                   </p>
+                  <BotNotesLine notes={bot.notes} className="mt-2" />
                 </div>
                 <div className="flex items-center justify-between gap-3">
                   <BotControls

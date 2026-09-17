@@ -78,6 +78,7 @@ model Bot {
   expiresAt                   DateTime?           @map("expires_at")
   autoRenew                   Boolean             @default(true) @map("auto_renew")
   isActive                    Boolean             @default(true) @map("is_active")
+  notes                       String?
   createdAt                   DateTime            @default(now()) @map("created_at")
   updatedAt                   DateTime            @updatedAt @map("updated_at")
   logs                        ActivityLog[]

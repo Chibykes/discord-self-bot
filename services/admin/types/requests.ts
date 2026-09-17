@@ -32,6 +32,7 @@ export type CreateBotRequest = {
   expiresAt?: string;
   periods?: number;
   autoRenew?: boolean;
+  notes?: string;
 };
 
 export type UpdateBotRequest = {
@@ -44,6 +45,7 @@ export type UpdateBotRequest = {
   telegramChatId?: string;
   expiresAt?: string;
   autoRenew?: boolean;
+  notes?: string;
 };
 
 export type ListLogsParams = {

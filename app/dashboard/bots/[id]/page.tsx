@@ -14,6 +14,7 @@ import {
   telegramMissing,
   telegramPayload,
 } from "@/components/bots/telegram-fields";
+import { NotesField, notesPayload } from "@/components/bots/notes-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -51,6 +52,7 @@ function formFromBot(bot: AdminBotDetail) {
     notificationMethod: bot.notificationMethod,
     telegramBotToken: "",
     telegramChatId: bot.telegramChatId ?? "",
+    notes: bot.notes ?? "",
   };
 }
 
@@ -136,6 +138,7 @@ export default function UserBotPage() {
         guildId,
         channelId,
         ...telegramPayload(form.notificationMethod, form.telegramBotToken, form.telegramChatId),
+        ...notesPayload(form.notes),
         ...(form.discordToken.trim() ? { discordToken: form.discordToken.trim() } : {}),
       },
       {
@@ -312,6 +315,14 @@ export default function UserBotPage() {
             </div>
             <div className="sm:col-span-2 lg:col-span-3">
               <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
+                Notes
+              </dt>
+              <dd className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
+                {bot.notes?.trim() || "—"}
+              </dd>
+            </div>
+            <div className="sm:col-span-2 lg:col-span-3">
+              <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
                 Discord token
               </dt>
               <dd className="mt-1 font-mono text-sm">
@@ -377,6 +388,10 @@ export default function UserBotPage() {
                 onChatIdChange={(telegramChatId) => setForm({ ...form, telegramChatId })}
                 tokenRequired={!bot?.hasTelegramBotToken}
                 tokenHint={bot?.telegramBotToken}
+              />
+              <NotesField
+                value={form.notes}
+                onChange={(notes) => setForm({ ...form, notes })}
               />
             </div>
           ) : null}

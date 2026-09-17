@@ -30,6 +30,7 @@ import {
   telegramMissing,
   telegramPayload,
 } from "@/components/bots/telegram-fields";
+import { BotNotesLine, NotesField, notesPayload } from "@/components/bots/notes-field";
 import { useCreateBot, useSetBotStatus } from "@/services/admin/mutations";
 import { useAdminBots, useAdminUsers } from "@/services/admin/queries";
 import type { BotStatusAction } from "@/services/admin/types";
@@ -58,6 +59,7 @@ export default function AdminBotsPage() {
   const [notificationMethod, setNotificationMethod] = useState("discord");
   const [telegramBotToken, setTelegramBotToken] = useState("");
   const [telegramChatId, setTelegramChatId] = useState("");
+  const [notes, setNotes] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
 
   const botsQuery = useAdminBots({ q: query.trim() || undefined });
@@ -120,6 +122,7 @@ export default function AdminBotsPage() {
             ? { guildId: guildId.trim() }
             : {}),
         ...telegramPayload(notificationMethod, telegramBotToken, telegramChatId),
+        ...notesPayload(notes),
       },
       {
         onSuccess: (result) => {
@@ -130,6 +133,7 @@ export default function AdminBotsPage() {
           setNotificationMethod("discord");
           setTelegramBotToken("");
           setTelegramChatId("");
+          setNotes("");
           setExpiresAt("");
           setOpen(false);
           toast.success(`Bot #${result.bot.id} created and started`);
@@ -159,7 +163,7 @@ export default function AdminBotsPage() {
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search owner, discord, id, guild"
+            placeholder="Search owner, discord, id, guild, notes"
             className="sm:w-64"
             aria-label="Search bots"
           />
@@ -259,6 +263,7 @@ export default function AdminBotsPage() {
                     onChange={(e) => setExpiresAt(e.target.value)}
                   />
                 </div>
+                <NotesField value={notes} onChange={setNotes} />
               </div>
               <SheetFooter>
                 <Button onClick={submitBot} disabled={createBot.isPending}>
@@ -296,6 +301,7 @@ export default function AdminBotsPage() {
               <p className="text-[11px] text-muted-foreground lg:hidden">
                 {bot.discordDisplayName || bot.discordUsername || "Not connected"}
               </p>
+              <BotNotesLine notes={bot.notes} className="mt-0.5" />
             </div>
             <div className="hidden lg:block">
               <p>{bot.discordDisplayName || bot.discordUsername || "—"}</p>
