@@ -20,11 +20,11 @@ FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-ARG DATABASE_NAME = dsb_db
-ARG DATABASE_USER = dsb_user
-ARG DATABASE_PASSWORD = dsb_pass
-ARG DATABASE_HOST = 127.0.0.1
-ARG DATABASE_PORT = 5432
+ARG DATABASE_NAME=dsb_db
+ARG DATABASE_USER=dsb_user
+ARG DATABASE_PASSWORD=dsb_pass
+ARG DATABASE_HOST=127.0.0.1
+ARG DATABASE_PORT=5432
 
 # prisma.config.ts reads DIRECT_DATABASE_URL at generate. Dummy URL; generate never hits DB.
 ENV DIRECT_DATABASE_URL="postgresql://${DATABASE_USER}:${DATABASE_PASSWORD}@${DATABASE_HOST}:${DATABASE_PORT}/${DATABASE_NAME}?schema=public" \
