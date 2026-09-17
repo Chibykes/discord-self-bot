@@ -32,6 +32,11 @@ import {
   telegramPayload,
 } from "@/components/bots/telegram-fields";
 import { BotNotesLine, NotesField, notesPayload } from "@/components/bots/notes-field";
+import {
+  JoinMessageTemplateField,
+  joinMessageTemplatePayload,
+  type JoinMessageTemplate,
+} from "@/components/bots/join-message-template-field";
 import { useCreateBot, useSetBotStatus } from "@/services/admin/mutations";
 import { useAdminBots } from "@/services/admin/queries";
 import type { BotStatusAction } from "@/services/admin/types";
@@ -61,6 +66,8 @@ export default function AdminBotsPage() {
   const [telegramBotToken, setTelegramBotToken] = useState("");
   const [telegramChatId, setTelegramChatId] = useState("");
   const [notes, setNotes] = useState("");
+  const [joinMessageTemplate, setJoinMessageTemplate] =
+    useState<JoinMessageTemplate>("standard");
   const [expiresAt, setExpiresAt] = useState("");
 
   const botsQuery = useAdminBots({ q: query.trim() || undefined });
@@ -122,6 +129,7 @@ export default function AdminBotsPage() {
             : {}),
         ...telegramPayload(notificationMethod, telegramBotToken, telegramChatId),
         ...notesPayload(notes),
+        ...joinMessageTemplatePayload(joinMessageTemplate),
       },
       {
         onSuccess: (result) => {
@@ -133,6 +141,7 @@ export default function AdminBotsPage() {
           setTelegramBotToken("");
           setTelegramChatId("");
           setNotes("");
+          setJoinMessageTemplate("standard");
           setExpiresAt("");
           setOpen(false);
           toast.success(`Bot #${result.bot.id} created and started`);
@@ -232,6 +241,10 @@ export default function AdminBotsPage() {
                   onTokenChange={setTelegramBotToken}
                   chatId={telegramChatId}
                   onChatIdChange={setTelegramChatId}
+                />
+                <JoinMessageTemplateField
+                  value={joinMessageTemplate}
+                  onChange={setJoinMessageTemplate}
                 />
                 <div className="space-y-2">
                   <Label htmlFor="expiresAt" className="text-xs tracking-wider uppercase">

@@ -11,6 +11,11 @@ import {
   telegramPayload,
 } from "@/components/bots/telegram-fields";
 import { BotNotesLine, NotesField, notesPayload } from "@/components/bots/notes-field";
+import {
+  JoinMessageTemplateField,
+  joinMessageTemplatePayload,
+  type JoinMessageTemplate,
+} from "@/components/bots/join-message-template-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,6 +67,8 @@ export function UserBots() {
   const [telegramBotToken, setTelegramBotToken] = useState("");
   const [telegramChatId, setTelegramChatId] = useState("");
   const [notes, setNotes] = useState("");
+  const [joinMessageTemplate, setJoinMessageTemplate] =
+    useState<JoinMessageTemplate>("standard");
   const [periods, setPeriods] = useState<(typeof PERIODS)[number]>(1);
 
   const me = useMe();
@@ -145,6 +152,7 @@ export function UserBots() {
           telegramChatId
         ),
         ...notesPayload(notes),
+        ...joinMessageTemplatePayload(joinMessageTemplate),
       },
       {
         onSuccess: (result) => {
@@ -156,6 +164,7 @@ export function UserBots() {
           setTelegramBotToken("");
           setTelegramChatId("");
           setNotes("");
+          setJoinMessageTemplate("standard");
           setPeriods(1);
           setOpen(false);
           toast.success(`Bot #${result.bot.id} created and started`);
@@ -298,6 +307,10 @@ export function UserBots() {
                   onTokenChange={setTelegramBotToken}
                   chatId={telegramChatId}
                   onChatIdChange={setTelegramChatId}
+                />
+                <JoinMessageTemplateField
+                  value={joinMessageTemplate}
+                  onChange={setJoinMessageTemplate}
                 />
                 <div className="space-y-2">
                   <Label className="text-xs tracking-wider uppercase">
