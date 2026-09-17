@@ -41,7 +41,7 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-discord_self_bot}?schema=public
       DIRECT_DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-discord_self_bot}?schema=public
-    command: pnpm db:deploy && pnpm db:seed
+    command: ["sh", "-c", "pnpm db:deploy && pnpm db:seed"]
     depends_on:
       postgres:
         condition: service_healthy
