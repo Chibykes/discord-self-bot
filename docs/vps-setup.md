@@ -143,6 +143,14 @@ docker compose ps
 docker compose logs -f app
 ```
 
+**First deploy only** — seed defaults (system user, NGN rate, Paystack method, bot price). Migrations already ran via `migrate`; seed is not automatic:
+
+```bash
+docker compose run --rm migrate prisma db seed
+```
+
+Details and overwrite warning: [db-seed.md](./db-seed.md).
+
 Health check: `http://VPS_IP:8800/api/v1/health`
 
 The app listens on **8800**, not 80.
