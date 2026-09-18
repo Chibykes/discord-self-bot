@@ -1,5 +1,7 @@
 name: discord-self-bot
 
+# Images from GHCR (built by .github/workflows/docker.yml).
+# Deploy sets APP_IMAGE / MIGRATE_IMAGE to a git sha tag; default is :latest.
 services:
   postgres:
     image: postgres:16-alpine
@@ -47,9 +49,8 @@ services:
       retries: 10
 
   migrate:
-    build:
-      context: .
-      target: migrator
+    image: ${MIGRATE_IMAGE:-ghcr.io/chibykes/discord-self-bot/migrate:latest}
+    pull_policy: always
     env_file:
       - path: .env
         required: false
@@ -61,16 +62,8 @@ services:
         condition: service_healthy
 
   app:
-    build:
-      context: .
-      target: runner
-      args:
-        NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:-}
-        NEXT_PUBLIC_CLERK_SIGN_IN_URL: ${NEXT_PUBLIC_CLERK_SIGN_IN_URL:-/sign-in}
-        NEXT_PUBLIC_CLERK_SIGN_UP_URL: ${NEXT_PUBLIC_CLERK_SIGN_UP_URL:-/sign-up}
-        NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL: ${NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL:-/dashboard}
-        NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL: ${NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL:-/dashboard}
-        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-}
+    image: ${APP_IMAGE:-ghcr.io/chibykes/discord-self-bot/app:latest}
+    pull_policy: always
     restart: unless-stopped
     init: true
     ports:
