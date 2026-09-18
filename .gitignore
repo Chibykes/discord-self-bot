@@ -52,3 +52,5 @@ next-env.d.ts
 
 swap-create.sh
 .depricated/
+
+docker-compose.local.yml
