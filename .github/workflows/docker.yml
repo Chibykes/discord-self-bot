@@ -2,11 +2,8 @@ name: Docker CI
 
 on:
   push:
-    branches: [main]
+    branches: [master]
     tags: ["v*"]
-  pull_request:
-    branches: [main]
-    
   workflow_dispatch:
 
 concurrency:
@@ -111,7 +108,7 @@ jobs:
     name: Deploy to VPS
     needs: build
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')
     environment: production
 
     steps:
