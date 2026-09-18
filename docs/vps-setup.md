@@ -1,8 +1,8 @@
-# Ubuntu VPS setup (Docker, Git, domain)
+# Ubuntu VPS setup (Docker pull + GitHub Actions)
 
-Target: Ubuntu VPS, **1 vCPU / 1GB RAM**. The `Dockerfile` assumes this size: serial installs, Node heap capped at 768MB during build and 384MB at runtime. **Add swap before the first image build.** Skip swap and `next build` will OOM-kill.
+Target: Ubuntu VPS, **1 vCPU / 1GB RAM**. Images are **built in GitHub Actions** and pulled from GHCR. The VPS does not run `docker build` / `next build`.
 
-Order: swap → git clone → Docker → `.env` → `docker compose up` → DNS → reverse proxy.
+Order: swap → Docker → clone repo → `.env` → GHCR login (if private packages) → first `compose up` → DNS → reverse proxy → wire Actions deploy secrets.
 
 SSH in as root or a sudo user.
 
@@ -13,9 +13,9 @@ sudo apt update && sudo apt upgrade -y
 sudo apt install -y ca-certificates curl gnupg
 ```
 
-## 2. Swap (required on 1GB)
+## 2. Swap (recommended on 1GB)
 
-2GB swap file. Kernel + dockerd + Node 768MB heap during build need it.
+Still useful under memory pressure (Postgres + Redis + Node). Not required for image builds anymore.
 
 ```bash
 sudo fallocate -l 2G /swapfile
@@ -28,45 +28,38 @@ echo 'vm.swappiness=10' | sudo tee -a /etc/sysctl.conf
 free -h
 ```
 
-`Swap` should show ~2G.
-
 ## 3. Git
 
 ```bash
 sudo apt install -y git
-git --version
 ```
 
 ### Private repo (deploy key)
-
-Run on the VPS:
 
 ```bash
 ssh-keygen -t ed25519 -C "vps-deploy" -f ~/.ssh/id_ed25519 -N ""
 cat ~/.ssh/id_ed25519.pub
 ```
 
-Paste the public key into GitHub: repo → **Settings → Deploy keys** (read-only). Then:
+Paste into GitHub: repo → **Settings → Deploy keys** (read-only). Then:
 
 ```bash
-git clone git@github.com:YOU/discord-self-bot.git
-cd discord-self-bot
+sudo mkdir -p /opt
+sudo git clone git@github.com:Chibykes/discord-self-bot.git /opt/discord-self-bot
+cd /opt/discord-self-bot
 ```
-
-Replace `YOU/discord-self-bot` with the real remote.
 
 ### Public repo
 
 ```bash
-git clone https://github.com/YOU/discord-self-bot.git
-cd discord-self-bot
+sudo mkdir -p /opt
+sudo git clone https://github.com/Chibykes/discord-self-bot.git /opt/discord-self-bot
+cd /opt/discord-self-bot
 ```
 
-No deploy key needed.
+GitHub Actions `DEPLOY_PATH` should match (default `/opt/discord-self-bot`).
 
 ## 4. Docker Engine + Compose plugin
-
-Use the official Docker repo. Avoid Ubuntu’s `docker.io` package.
 
 ```bash
 sudo install -m 0755 -d /etc/apt/keyrings
@@ -79,22 +72,15 @@ sudo apt update
 sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 ```
 
-Run Docker as a non-root user:
-
 ```bash
 sudo usermod -aG docker "$USER"
 newgrp docker
 ```
 
-Check:
-
 ```bash
 docker version
 docker compose version
-docker buildx version
 ```
-
-**buildx is required.** This `Dockerfile` uses `# syntax=docker/dockerfile:1.7` and pnpm cache mounts.
 
 If `permission denied` on the Docker socket: log out and back in after `usermod -aG docker`.
 
@@ -109,51 +95,65 @@ sudo ufw enable
 sudo ufw status
 ```
 
-Do **not** open 5432 or 6379 in UFW. Compose still binds those ports on the host; UFW blocks inbound from the internet.
+Do **not** open 5432 or 6379 in UFW.
 
-Later improvement: drop the `ports:` mappings on `postgres` and `redis` in `docker-compose.yml` so they exist only on the Docker network.
-
-When you add Caddy (section 8), also allow 80 and 443:
+When you add Caddy (section 9), also allow 80 and 443:
 
 ```bash
 sudo ufw allow 80/tcp
 sudo ufw allow 443/tcp
 ```
 
-## 6. Env and first run
+## 6. Env and first run (pull images)
 
 ```bash
+cd /opt/discord-self-bot
 cp .env.example .env
 nano .env
 ```
 
-Fill real secrets. Compose **rewrites DB and Redis hosts** to `postgres` and `redis` for the `app` and `migrate` services. Keep `POSTGRES_*` in `.env` matching compose.
+Fill real **runtime** secrets (Clerk secret, DB, Paystack, `TOKEN_ENCRYPTION_KEY`, admin password, etc.). Compose rewrites DB/Redis hosts to `postgres` / `redis` for `app` and `migrate`.
 
-Useful generators:
+`NEXT_PUBLIC_*` is baked in CI at image build time — set those in GitHub Actions secrets/vars (section 8), not only in `.env`.
+
+### GHCR login (private packages)
+
+If the GHCR packages are private (default when the repo is private):
 
 ```bash
-openssl rand -base64 32   # TOKEN_ENCRYPTION_KEY (and similar secrets)
+# PAT with read:packages (same value as GHCR_PULL_TOKEN in Actions)
+echo YOUR_PAT | docker login ghcr.io -u YOUR_GITHUB_USER --password-stdin
 ```
 
-First build on 1GB is slow. Serial jobs are already set in the Dockerfile (`JOBS=1`, heap 768).
+Or make packages public: GitHub → Packages → package → Package settings → Change visibility.
+
+### Pull and start
+
+After the first successful Actions build (or tag `latest` exists):
 
 ```bash
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 docker compose ps
 docker compose logs -f app
 ```
 
-**First deploy only** — seed defaults (system user, NGN rate, Paystack method, bot price). Migrations already ran via `migrate`; seed is not automatic:
+`migrate` runs `prisma migrate deploy` once, then exits. Seed separately on first deploy — see [db-seed.md](./db-seed.md).
+
+Health: `http://VPS_IP:8800/api/v1/health`
+
+App listens on **8800**, not 80.
+
+Manual update later:
 
 ```bash
-docker compose run --rm migrate prisma db seed
+cd /opt/discord-self-bot
+git pull --ff-only
+docker compose pull
+docker compose up -d
 ```
 
-Details and overwrite warning: [db-seed.md](./db-seed.md).
-
-Health check: `http://VPS_IP:8800/api/v1/health`
-
-The app listens on **8800**, not 80.
+Or let GitHub Actions deploy (section 8) do this over SSH.
 
 ## 7. Domain: DNS is not enough for https://yourdomain.com
 
@@ -161,25 +161,78 @@ An A record only maps the name to the VPS IP. The browser then hits **port 80** 
 
 ### What DNS alone gives you
 
-After the A record (and optionally `www`) points at the VPS IP:
-
 ```text
 http://yourdomain.com:8800
 ```
 
-That is the same as `http://VPS_IP:8800`. UFW must allow **8800**. Wait for DNS (minutes to hours). Confirm:
+Same as `http://VPS_IP:8800`. UFW must allow **8800**. Confirm:
 
 ```bash
 dig yourdomain.com
 ```
 
-The answer should be the VPS IP.
-
 ### What you need for a normal domain visit
 
 A reverse proxy on 80/443 that forwards to `127.0.0.1:8800`, plus TLS.
 
-## 8. Caddy reverse proxy (recommended on 1GB)
+## 8. GitHub Actions (build + deploy)
+
+Workflow: [`.github/workflows/docker.yml`](../.github/workflows/docker.yml).
+
+On push to `main` (or `v*` tags / manual dispatch):
+
+1. Build `app` (`runner`) and `migrate` (`migrator`)
+2. Push to `ghcr.io/chibykes/discord-self-bot/{app,migrate}`
+3. SSH to the VPS → `git pull` → `docker compose pull` → `up -d`
+
+### Create Environment
+
+Repo → **Settings → Environments → New environment** → name: `production`  
+(required by the deploy job).
+
+### Secrets (Environment `production` or repo secrets)
+
+| Secret | Purpose |
+|--------|---------|
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Baked into the app image at build |
+| `VPS_HOST` | VPS IP or hostname |
+| `VPS_USER` | SSH user (in `docker` group) |
+| `VPS_SSH_KEY` | Private key for that user |
+| `GHCR_PULL_TOKEN` | PAT with `read:packages` (skip if packages are public) |
+
+### Variables
+
+| Variable | Purpose | Default |
+|----------|---------|---------|
+| `NEXT_PUBLIC_APP_URL` | Baked into image (e.g. `https://dscrdbots.cc`) | — |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_URL` | optional | `/sign-in` |
+| `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | optional | `/sign-up` |
+| `NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL` | optional | `/dashboard` |
+| `NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL` | optional | `/dashboard` |
+| `DEPLOY_PATH` | App dir on VPS | `/opt/discord-self-bot` |
+| `VPS_SSH_PORT` | SSH port | `22` |
+
+### SSH key for Actions → VPS
+
+On your laptop (or a throwaway machine):
+
+```bash
+ssh-keygen -t ed25519 -C "github-actions-deploy" -f ./gha_deploy -N ""
+```
+
+- Put **public** key in VPS `~/.ssh/authorized_keys` for `VPS_USER`
+- Put **private** key contents in Actions secret `VPS_SSH_KEY`
+
+### Runtime vs build env
+
+| Kind | Where |
+|------|--------|
+| `NEXT_PUBLIC_*` | GitHub Actions build-args (image) |
+| Secrets / DB / Paystack / `TOKEN_ENCRYPTION_KEY` / admin | VPS `.env` only |
+
+Changing `NEXT_PUBLIC_*` requires a new CI build, not only a container restart.
+
+## 9. Caddy reverse proxy (recommended on 1GB)
 
 ```bash
 sudo apt install -y caddy
@@ -203,23 +256,13 @@ Caddy gets a Let’s Encrypt cert if:
 
 - the A record already points at this VPS
 - ports 80 and 443 are open
-- Cloudflare is **DNS only** (grey cloud) until the first cert works; orange-cloud can block HTTP-01
+- Cloudflare is **DNS only** (grey cloud) until the first cert works
 
 Then visit `https://yourdomain.com` — no `:8800`.
 
-## 9. App config after the domain is live
+## 10. App config after the domain is live
 
-Set in `.env`:
-
-```env
-NEXT_PUBLIC_APP_URL=https://yourdomain.com
-```
-
-Recreate the app container after env changes. `NEXT_PUBLIC_*` values are baked at **build** time. Changing that URL means **rebuild the image**, not only restart:
-
-```bash
-docker compose up -d --build app
-```
+Set GitHub variable `NEXT_PUBLIC_APP_URL=https://yourdomain.com` and redeploy via Actions (rebuilds the image). Also keep the same value in VPS `.env` for server-side checks.
 
 Clerk Dashboard: allowed origins, redirect URLs, and webhook URL:
 
@@ -233,28 +276,30 @@ Paystack webhook: same public host.
 
 Admin mutating requests check `Origin` / `Referer` against `NEXT_PUBLIC_APP_URL`. A mismatch returns 403.
 
-## 10. Checklist
+## 11. Checklist
 
 | Step | Need? |
 |---|---|
-| Swap (~2G) | yes on 1GB RAM |
-| Git clone | yes |
-| Docker Engine + Compose + buildx | yes |
+| Swap (~2G) | recommended on 1GB RAM |
+| Git clone to `DEPLOY_PATH` | yes |
+| Docker Engine + Compose | yes |
+| VPS `.env` with runtime secrets | yes |
+| GHCR login or public packages | yes to pull |
+| Actions secrets + `production` env | for auto-deploy |
 | UFW: SSH + 8800 | yes |
 | UFW: 80 + 443 | when using Caddy |
 | A record → VPS IP | for a domain name |
-| `http://domain:8800` | DNS + UFW 8800 only |
-| `https://domain` (no port) | Caddy + 80/443 + cert |
-| Clerk / admin Origin check | `NEXT_PUBLIC_APP_URL` = that https URL |
-| Rebuild after `NEXT_PUBLIC_*` change | yes |
+| `https://domain` | Caddy + 80/443 + cert |
+| Rebuild after `NEXT_PUBLIC_*` change | yes (Actions) |
 
-## 11. Troubleshooting
+## 12. Troubleshooting
 
 | Symptom | Likely cause |
 |---|---|
-| Build killed / OOM | Swap missing or too small |
-| `permission denied` on Docker socket | User not in `docker` group; log out/in |
+| `pull access denied` from GHCR | Private package; login or set `GHCR_PULL_TOKEN` |
+| Deploy SSH fails | Wrong `VPS_*` secrets / key not in `authorized_keys` |
+| Clerk client broken / empty key | Missing `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` in Actions build |
 | Domain opens nothing on port 80 | No reverse proxy; app is on 8800 |
 | HTTPS cert fails | DNS not pointing here yet, 80 closed, or Cloudflare orange-cloud |
-| Clerk / admin 403 | `NEXT_PUBLIC_APP_URL` still localhost or not rebuilt |
+| Clerk / admin 403 | `NEXT_PUBLIC_APP_URL` mismatch; rebuild image |
 | Health fails | `docker compose logs app` — migrate may have failed first |

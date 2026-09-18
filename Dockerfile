@@ -96,7 +96,7 @@ COPY server/constants ./server/constants
 COPY lib/credits.ts ./lib/credits.ts
 COPY --from=builder /app/generated ./generated
 
-CMD ["sh", "-c", "prisma migrate deploy"]
+CMD ["prisma", "migrate", "deploy"]
 
 # --- run ---
 FROM node:22-bookworm-slim AS runner

@@ -8,14 +8,15 @@ Seed once after the first successful stack start (empty or freshly migrated DB).
 
 - Postgres healthy (`docker compose ps`)
 - `.env` present with DB credentials matching compose
-- App/migrate images built at least once
+- App/migrate images available (`docker compose pull`)
 
 ```bash
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 docker compose ps
 ```
 
-`app` depends on `migrate` completing migrations first. Wait until postgres is healthy and migrate has exited successfully before seeding.
+`app` depends on `migrate` completing migrations first. Wait until postgres is healthy and migrate has exited successfully before seeding. Images come from GHCR (see [vps-setup.md](./vps-setup.md)); no `--build` on the VPS.
 
 ## First-deploy seed
 
