@@ -392,9 +392,9 @@ export default class Discord {
       const message =
         this.config.JOIN_MESSAGE_TEMPLATE === "legacy"
           ? `A new member, ${member.user.tag}, has joined the server: ${member.guild.name}`
-          : `:bust_in_silhouette: **User:**       ${username}\n` +
-            `:id: **ID:**            ${userId}\n` +
-            `:round_pushpin: **Server:**   ${guildName}`;
+          : `:bust_in_silhouette: **User:**       \`${username}\`\n` +
+            `:id: **ID:**            \`${userId}\`\n` +
+            `:round_pushpin: **Server:**   \`${guildName}\``;
 
       await this.sendMessage(message, guildName);
       this.record("info", "Guild member join notification dispatched", {
