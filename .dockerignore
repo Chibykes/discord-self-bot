@@ -23,3 +23,5 @@ ecosystem.config.cjs
 tsconfig.tsbuildinfo
 swap-create.sh
 .depricated
+
+docker-compose.local.yml
