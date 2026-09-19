@@ -208,7 +208,7 @@ export default function UserBotPage() {
               <Button
                 variant="outline"
                 onClick={openEdit}
-                disabled={locked || bot.status === "disabled"}
+                disabled={locked || bot.status === "disabled" || bot.status === "expired"}
               >
                 Edit
               </Button>
@@ -302,7 +302,12 @@ export default function UserBotPage() {
               <dd className="mt-2 flex items-center gap-3">
                 <Switch
                   checked={bot.autoRenew}
-                  disabled={locked || bot.status === "disabled" || updateBot.isPending}
+                  disabled={
+                    locked ||
+                    bot.status === "disabled" ||
+                    bot.status === "expired" ||
+                    updateBot.isPending
+                  }
                   onCheckedChange={toggleAutoRenew}
                 />
                 <span className="text-xs text-muted-foreground">

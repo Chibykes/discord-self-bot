@@ -21,12 +21,16 @@ export default function AdminOverviewPage() {
     {
       label: "Stopped",
       value: data?.stoppedBots ?? 0,
-      hint: `${data?.disabledBots ?? 0} disabled`,
+      hint: `${data?.disabledBots ?? 0} disabled · ${
+        data?.expiredBots ?? 0
+      } expired`,
     },
     {
       label: "Events",
       value: data?.recentLogs.length ?? 0,
-      hint: `${data?.recentLogs.filter((log) => log.level === "error").length ?? 0} errors`,
+      hint: `${
+        data?.recentLogs.filter((log) => log.level === "error").length ?? 0
+      } errors`,
     },
   ];
   const logs = data?.recentLogs ?? [];
@@ -35,7 +39,7 @@ export default function AdminOverviewPage() {
     <div className="mx-auto max-w-6xl space-y-10">
       <div>
         <p className="text-xs tracking-[0.2em] text-[var(--accent-brand)] uppercase">
-          // overview
+          {"// overview"}
         </p>
         <h2 className="font-display mt-3 text-4xl leading-none sm:text-5xl">
           SYSTEM STATUS
@@ -95,8 +99,8 @@ export default function AdminOverviewPage() {
                     log.level === "error"
                       ? "text-[#f87171]"
                       : log.level === "warn"
-                        ? "text-[var(--accent-brand)]"
-                        : "text-[var(--success)]"
+                      ? "text-[var(--accent-brand)]"
+                      : "text-[var(--success)]"
                   }
                 >
                   {log.level}

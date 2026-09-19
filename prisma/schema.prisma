@@ -21,6 +21,7 @@ enum BotStatus {
   running
   stopped
   disabled
+  expired
 }
 
 enum LogLevel {

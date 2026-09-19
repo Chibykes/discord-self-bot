@@ -282,6 +282,12 @@ export class BotService {
     if (actor.role === "user" && existing.status === BotStatus.disabled) {
       throw new AdminServiceError(403, "Bot is disabled");
     }
+    if (actor.role === "user" && existing.status === BotStatus.expired) {
+      throw new AdminServiceError(
+        402,
+        "Bot subscription expired — renew to continue"
+      );
+    }
 
     const method =
       input.notificationMethod?.trim() || existing.preferredNotificationMethod;
@@ -300,6 +306,7 @@ export class BotService {
     // Empty guild+channel OK — Discord notify can auto-create "{Display Name} Server".
 
     let expiresAt = existing.expiresAt;
+    let clearExpired = false;
     if (actor.role === "admin" && input.expiresAt !== undefined) {
       const expiresRaw = input.expiresAt.trim();
       if (!expiresRaw) {
@@ -309,6 +316,9 @@ export class BotService {
       if (Number.isNaN(expiresAt.getTime())) {
         throw new AdminServiceError(400, "expiresAt is invalid");
       }
+      clearExpired =
+        existing.status === BotStatus.expired &&
+        expiresAt.getTime() > Date.now();
     } else if (actor.role === "user" && input.expiresAt !== undefined) {
       throw new AdminServiceError(
         403,
@@ -379,6 +389,9 @@ export class BotService {
         expiresAt,
         guildId: guildId || null,
         discordChannelId: discordChannelId || null,
+        ...(clearExpired
+          ? { status: BotStatus.stopped, isActive: false }
+          : {}),
         ...(typeof input.autoRenew === "boolean"
           ? { autoRenew: input.autoRenew }
           : {}),
@@ -445,6 +458,14 @@ export class BotService {
     }
 
     await BillingService.tryRenew(bot);
+
+    if (bot.status === BotStatus.expired) {
+      await prisma.bot.update({
+        where: { id },
+        data: { status: BotStatus.stopped, isActive: false },
+      });
+    }
+
     await this.writeLog({
       level: LogLevel.info,
       message: `Bot #${id} renewed`,
@@ -479,6 +500,12 @@ export class BotService {
     if (actor.role === "user" && bot.status === BotStatus.disabled) {
       throw new AdminServiceError(403, "Bot is disabled");
     }
+    if (actor.role === "user" && bot.status === BotStatus.expired) {
+      throw new AdminServiceError(
+        402,
+        "Bot subscription expired — renew to continue"
+      );
+    }
     if (next === BotStatus.running && bot.user?.disabled) {
       throw new AdminServiceError(409, "Owner is disabled");
     }
@@ -493,6 +520,7 @@ export class BotService {
       try {
         await BotRuntime.start(bot);
       } catch (error) {
+        console.error(error);
         const reason =
           error instanceof Error ? error.message : "Discord login failed";
         await this.writeLog({

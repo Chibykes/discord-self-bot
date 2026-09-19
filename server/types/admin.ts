@@ -66,6 +66,7 @@ export type AdminOverview = {
   runningBots: number;
   stoppedBots: number;
   disabledBots: number;
+  expiredBots: number;
   recentLogs: AdminLog[];
 };
 
