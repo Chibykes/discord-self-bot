@@ -14,6 +14,7 @@ export function UserOverview() {
   const running = bots.filter((bot) => bot.status === "running").length;
   const stopped = bots.filter((bot) => bot.status === "stopped").length;
   const disabled = bots.filter((bot) => bot.status === "disabled").length;
+  const expired = bots.filter((bot) => bot.status === "expired").length;
   const account = me.data?.user;
 
   const stats = [
@@ -25,7 +26,7 @@ export function UserOverview() {
     {
       label: "Stopped",
       value: stopped,
-      hint: `${disabled} disabled`,
+      hint: `${disabled} disabled · ${expired} expired`,
     },
     {
       label: "Events",

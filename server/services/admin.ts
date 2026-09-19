@@ -48,7 +48,7 @@ export class AdminService {
   }
 
   static async overview(): Promise<AdminOverview> {
-    const [users, disabledUsers, bots, running, stopped, disabled, logs] =
+    const [users, disabledUsers, bots, running, stopped, disabled, expired, logs] =
       await Promise.all([
         prisma.user.count({ where: { isSystem: false } }),
         prisma.user.count({ where: { disabled: true, isSystem: false } }),
@@ -56,6 +56,7 @@ export class AdminService {
         prisma.bot.count({ where: { status: BotStatus.running } }),
         prisma.bot.count({ where: { status: BotStatus.stopped } }),
         prisma.bot.count({ where: { status: BotStatus.disabled } }),
+        prisma.bot.count({ where: { status: BotStatus.expired } }),
         prisma.activityLog.findMany({
           orderBy: { createdAt: "desc" },
           take: 8,
@@ -70,6 +71,7 @@ export class AdminService {
       runningBots: running,
       stoppedBots: stopped,
       disabledBots: disabled,
+      expiredBots: expired,
       recentLogs: logs.map((log) => AdminUtils.serializeLog(log)),
     };
   }

@@ -18,18 +18,20 @@ const actions = {
 export function statusActions(status: string): BotStatusAction[] {
   if (status === "running") return ["stop", "disable"];
   if (status === "disabled") return ["enable"];
+  if (status === "expired") return ["disable"];
   return ["start", "disable"];
 }
 
 export function userStatusActions(status: string): UserBotAction[] {
-  if (status === "disabled") return [];
-  if (status === "running") return ["pause", "stop"];
+  if (status === "disabled" || status === "expired") return [];
+  if (status === "running") return ["stop"];
   return ["start"];
 }
 
 export function statusClass(status: string) {
   if (status === "running") return "text-[var(--success)]";
   if (status === "disabled") return "text-[#f87171]";
+  if (status === "expired") return "text-[#fbbf24]";
   return "text-muted-foreground";
 }
 

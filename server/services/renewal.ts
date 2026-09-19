@@ -26,6 +26,25 @@ export class RenewalService {
     });
   }
 
+  private static async markExpired(
+    bot: { id: number; userId: string | null },
+    message: string
+  ) {
+    await BotRuntime.stop(bot.id);
+    await prisma.bot.update({
+      where: { id: bot.id },
+      data: { status: BotStatus.expired, isActive: false },
+    });
+    await prisma.activityLog.create({
+      data: {
+        level: LogLevel.warn,
+        message,
+        botId: bot.id,
+        ...(bot.userId ? { userId: bot.userId } : {}),
+      },
+    });
+  }
+
   static async runOnce() {
     const now = new Date();
     const due = await prisma.bot.findMany({
@@ -35,7 +54,11 @@ export class RenewalService {
         expiresAt: { lte: now },
         OR: [
           { isActive: true },
-          { status: { in: [BotStatus.running, BotStatus.stopped] } },
+          {
+            status: {
+              in: [BotStatus.running, BotStatus.stopped, BotStatus.expired],
+            },
+          },
         ],
         status: { not: BotStatus.disabled },
       },
@@ -46,6 +69,12 @@ export class RenewalService {
     for (const bot of due) {
       try {
         const result = await BillingService.tryRenew(bot);
+        if (bot.status === BotStatus.expired) {
+          await prisma.bot.update({
+            where: { id: bot.id },
+            data: { status: BotStatus.stopped, isActive: false },
+          });
+        }
         if (result.alreadyRenewed && result.creditsCharged === 0) {
           continue;
         }
@@ -66,26 +95,30 @@ export class RenewalService {
           error,
         });
 
-        await BotRuntime.stop(bot.id);
-        await prisma.bot.update({
-          where: { id: bot.id },
-          data: { status: BotStatus.stopped, isActive: false },
-        });
-        await prisma.activityLog.create({
-          data: {
-            level: LogLevel.warn,
-            message: insufficient
-              ? `Bot #${bot.id} stopped — insufficient credits for renew`
-              : `Bot #${bot.id} renew failed: ${
-                  error instanceof Error ? error.message : "unknown error"
-                }`,
-            botId: bot.id,
-            ...(bot.userId ? { userId: bot.userId } : {}),
-          },
-        });
+        await this.markExpired(
+          bot,
+          insufficient
+            ? `Bot #${bot.id} expired — insufficient credits for renew`
+            : `Bot #${bot.id} renew failed: ${
+                error instanceof Error ? error.message : "unknown error"
+              }`
+        );
       }
     }
 
-    return { checked: due.length };
+    const stale = await prisma.bot.findMany({
+      where: {
+        expiresAt: { lte: now },
+        status: { in: [BotStatus.running, BotStatus.stopped] },
+      },
+      take: 50,
+      orderBy: { expiresAt: "asc" },
+    });
+
+    for (const bot of stale) {
+      await this.markExpired(bot, `Bot #${bot.id} expired`);
+    }
+
+    return { checked: due.length, expired: stale.length };
   }
 }
