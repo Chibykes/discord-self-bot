@@ -83,3 +83,4 @@ Default (unset): both run. For a second replica without sockets, disable both on
 | `docs/security-hardening-report.md` | Tokens, CSRF, replicas |
 | `docs/app-port-8800.md` | Port binding |
 | `docs/postgres-ssh-tunnel.md` | Remote DB access |
+| `docs/wireguard-admin.md` | VPN-only `/admin` via WireGuard + Caddy |
