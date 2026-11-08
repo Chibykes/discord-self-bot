@@ -16,6 +16,8 @@ import {
   type AdminBot,
   type AdminBotDetail,
   type AdminLog,
+  type BotActionResult,
+  type BotDetailActionResult,
   type CreateBotInput,
   type ListBotsQuery,
   type ListLogsQuery,
@@ -23,6 +25,7 @@ import {
   type WriteLogInput,
 } from "@/server/types";
 import { AdminUtils } from "@/server/utils/admin";
+import { AppLogger } from "@/server/utils/logger";
 
 export type BotActor = { role: "admin" } | { role: "user"; userId: string };
 
@@ -30,6 +33,20 @@ const logInclude = { user: { select: { name: true } } } as const;
 
 const userHalt = new Set<string>([BotStatus.running, BotStatus.stopped]);
 const NOTES_MAX = 500;
+
+type RuntimeBot = {
+  id: number;
+  owner: string;
+  userId: string | null;
+  discordToken: string;
+  discordChannelId: string | null;
+  guildId: string | null;
+  telegramBotToken: string | null;
+  telegramChatId: string | null;
+  preferredNotificationMethod: string;
+  joinMessageTemplate: string;
+  expiresAt: Date | null;
+};
 
 export class BotService {
   private static async writeLog(input: WriteLogInput) {
@@ -41,6 +58,121 @@ export class BotService {
         ...(input.userId !== undefined ? { userId: input.userId } : {}),
       },
     });
+  }
+
+  private static assertNotQueued(status: BotStatus) {
+    if (status === BotStatus.queued) {
+      throw new AdminServiceError(
+        409,
+        "Bot action already in progress — wait for it to finish",
+      );
+    }
+  }
+
+  private static async settleQueued(id: number, next: BotStatus) {
+    const result = await prisma.bot.updateMany({
+      where: { id, status: BotStatus.queued },
+      data: {
+        status: next,
+        isActive: next === BotStatus.running,
+      },
+    });
+    if (result.count === 0) return null;
+    return prisma.bot.findUnique({ where: { id } });
+  }
+
+  private static queueDisconnect(
+    id: number,
+    settleTo: typeof BotStatus.stopped | typeof BotStatus.disabled,
+    userId?: string | null,
+  ) {
+    void BotRuntime.stop(id)
+      .catch((error) => {
+        AppLogger.error("Background Discord stop failed", { error, botId: id });
+      })
+      .finally(async () => {
+        const settled = await this.settleQueued(id, settleTo);
+        if (!settled) return;
+        await this.writeLog({
+          level: settleTo === BotStatus.disabled ? LogLevel.warn : LogLevel.info,
+          message: `Bot #${id} marked ${settleTo}`,
+          botId: id,
+          ...(userId ? { userId } : {}),
+        });
+      });
+  }
+
+  private static queueConnect(bot: RuntimeBot) {
+    void BotRuntime.start(bot)
+      .then(async () => {
+        const settled = await this.settleQueued(bot.id, BotStatus.running);
+        if (!settled) return;
+        await this.writeLog({
+          level: LogLevel.info,
+          message: `Bot #${bot.id} connected`,
+          botId: bot.id,
+          ...(bot.userId ? { userId: bot.userId } : {}),
+        });
+      })
+      .catch(async (error) => {
+        const reason =
+          error instanceof Error ? error.message : "Discord login failed";
+        await this.settleQueued(bot.id, BotStatus.stopped);
+        await this.writeLog({
+          level: LogLevel.error,
+          message: `Bot #${bot.id} failed to connect: ${reason}`,
+          botId: bot.id,
+          ...(bot.userId ? { userId: bot.userId } : {}),
+        });
+      });
+  }
+
+  private static queueRestart(bot: RuntimeBot) {
+    void (async () => {
+      await BotRuntime.stop(bot.id).catch(() => undefined);
+      const current = await prisma.bot.findUnique({ where: { id: bot.id } });
+      if (!current || current.status !== BotStatus.queued) return;
+
+      try {
+        await BotRuntime.start(current);
+        const settled = await this.settleQueued(bot.id, BotStatus.running);
+        if (!settled) return;
+        await this.writeLog({
+          level: LogLevel.info,
+          message: `Bot #${bot.id} connected`,
+          botId: bot.id,
+          ...(bot.userId ? { userId: bot.userId } : {}),
+        });
+      } catch (error) {
+        const reason =
+          error instanceof Error ? error.message : "Discord login failed";
+        await this.settleQueued(bot.id, BotStatus.stopped);
+        await this.writeLog({
+          level: LogLevel.error,
+          message: `Bot #${bot.id} failed to connect: ${reason}`,
+          botId: bot.id,
+          ...(bot.userId ? { userId: bot.userId } : {}),
+        });
+      }
+    })().catch((error) => {
+      AppLogger.error("Background Discord restart failed", {
+        error,
+        botId: bot.id,
+      });
+    });
+  }
+
+  /** Clear orphaned queued rows after a process crash (no in-flight work). */
+  static async clearOrphanedQueues() {
+    const result = await prisma.bot.updateMany({
+      where: { status: BotStatus.queued },
+      data: { status: BotStatus.stopped, isActive: false },
+    });
+    if (result.count > 0) {
+      AppLogger.warn("Cleared orphaned queued bots on boot", {
+        count: result.count,
+      });
+    }
   }
 
   private static async requireMutable(actor: BotActor) {
@@ -130,7 +262,7 @@ export class BotService {
   static async create(
     actor: BotActor,
     input: CreateBotInput
-  ): Promise<AdminBot> {
+  ): Promise<BotActionResult> {
     await this.requireMutable(actor);
     const userId =
       actor.role === "user" ? actor.userId : input.userId?.trim() ?? "";
@@ -240,45 +372,30 @@ export class BotService {
       userId: user.id,
     });
 
-    try {
-      await BotRuntime.start(bot);
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Discord login failed";
-      await this.writeLog({
-        level: LogLevel.error,
-        message: `Bot #${bot.id} created, but Discord login failed: ${message}`,
-        botId: bot.id,
-        userId: user.id,
-      });
-      throw new AdminServiceError(
-        502,
-        `Bot #${bot.id} created, but Discord login failed: ${message}`
-      );
-    }
-
-    const started = await prisma.bot.update({
+    const queuedBot = await prisma.bot.update({
       where: { id: bot.id },
-      data: { status: BotStatus.running, isActive: true },
+      data: { status: BotStatus.queued, isActive: false },
     });
 
     await this.writeLog({
       level: LogLevel.info,
-      message: `Bot #${bot.id} connected`,
+      message: `Bot #${bot.id} start queued`,
       botId: bot.id,
       userId: user.id,
     });
+    this.queueConnect(queuedBot);
 
-    return AdminUtils.serializeBot(started);
+    return { bot: AdminUtils.serializeBot(queuedBot), queued: true };
   }
 
   static async update(
     actor: BotActor,
     id: number,
     input: UpdateBotInput
-  ): Promise<AdminBotDetail> {
+  ): Promise<BotDetailActionResult> {
     await this.requireMutable(actor);
     const existing = await this.requireBot(actor, id);
+    this.assertNotQueued(existing.status);
     if (actor.role === "user" && existing.status === BotStatus.disabled) {
       throw new AdminServiceError(403, "Bot is disabled");
     }
@@ -418,35 +535,27 @@ export class BotService {
     });
 
     if (existing.status === BotStatus.running && configChanged) {
-      await BotRuntime.stop(id);
-      try {
-        await BotRuntime.start(bot);
-      } catch (error) {
-        await prisma.bot.update({
-          where: { id },
-          data: { status: BotStatus.stopped, isActive: false },
-        });
-        const reason =
-          error instanceof Error ? error.message : "Discord login failed";
-        await this.writeLog({
-          level: LogLevel.error,
-          message: `Bot #${id} updated, but reconnect failed: ${reason}`,
-          botId: id,
-          ...(userId ? { userId } : {}),
-        });
-        throw new AdminServiceError(
-          502,
-          `Saved, but Discord reconnect failed: ${reason}`
-        );
-      }
+      const queuedBot = await prisma.bot.update({
+        where: { id },
+        data: { status: BotStatus.queued, isActive: false },
+      });
+      await this.writeLog({
+        level: LogLevel.info,
+        message: `Bot #${id} reconnect queued`,
+        botId: id,
+        ...(userId ? { userId } : {}),
+      });
+      this.queueRestart(queuedBot);
+      return { bot: AdminUtils.serializeBotDetail(queuedBot), queued: true };
     }
 
-    return AdminUtils.serializeBotDetail(bot);
+    return { bot: AdminUtils.serializeBotDetail(bot), queued: false };
   }
 
   static async renew(actor: BotActor, id: number): Promise<AdminBotDetail> {
     await this.requireMutable(actor);
     const bot = await this.requireBot(actor, id);
+    this.assertNotQueued(bot.status);
     if (actor.role === "user" && bot.status === BotStatus.disabled) {
       throw new AdminServiceError(403, "Bot is disabled");
     }
@@ -482,7 +591,7 @@ export class BotService {
     id: number,
     status: string,
     message?: string
-  ): Promise<AdminBot> {
+  ): Promise<BotActionResult> {
     await this.requireMutable(actor);
     if (!Number.isInteger(id) || !(status in BotStatus)) {
       throw new AdminServiceError(400, "Bot id or status is invalid");
@@ -496,7 +605,11 @@ export class BotService {
     }
 
     const bot = await this.requireBot(actor, id);
+    this.assertNotQueued(bot.status);
     const next = status as BotStatus;
+    if (next === BotStatus.queued) {
+      throw new AdminServiceError(400, "Cannot set status to queued directly");
+    }
     if (actor.role === "user" && bot.status === BotStatus.disabled) {
       throw new AdminServiceError(403, "Bot is disabled");
     }
@@ -516,30 +629,33 @@ export class BotService {
       this.assertNotExpired(bot.expiresAt);
     }
 
-    if (next === BotStatus.running) {
-      try {
-        await BotRuntime.start(bot);
-      } catch (error) {
-        console.error(error);
-        const reason =
-          error instanceof Error ? error.message : "Discord login failed";
-        await this.writeLog({
-          level: LogLevel.error,
-          message: `Bot #${id} failed to connect: ${reason}`,
-          botId: id,
-          ...(bot.userId ? { userId: bot.userId } : {}),
-        });
-        throw new AdminServiceError(502, reason);
-      }
-    } else {
-      await BotRuntime.stop(id);
+    const needsRuntime =
+      next === BotStatus.running ||
+      ((next === BotStatus.stopped || next === BotStatus.disabled) &&
+        bot.status === BotStatus.running);
+
+    if (!needsRuntime) {
+      const updated = await prisma.bot.update({
+        where: { id },
+        data: {
+          status: next,
+          isActive: false,
+        },
+      });
+      await this.writeLog({
+        level: next === BotStatus.disabled ? LogLevel.warn : LogLevel.info,
+        message: message ?? `Bot #${id} marked ${next}`,
+        botId: id,
+        ...(bot.userId ? { userId: bot.userId } : {}),
+      });
+      return { bot: AdminUtils.serializeBot(updated), queued: false };
     }
 
     const updated = await prisma.bot.update({
       where: { id },
       data: {
-        status: next,
-        isActive: next === BotStatus.running,
+        status: BotStatus.queued,
+        isActive: false,
       },
     });
 
@@ -548,13 +664,64 @@ export class BotService {
       message:
         message ??
         (next === BotStatus.running
-          ? `Bot #${id} connected`
-          : `Bot #${id} marked ${next}`),
+          ? `Bot #${id} start queued`
+          : `Bot #${id} stop queued`),
       botId: id,
       ...(bot.userId ? { userId: bot.userId } : {}),
     });
 
-    return AdminUtils.serializeBot(updated);
+    if (next === BotStatus.running) {
+      this.queueConnect(updated);
+    } else {
+      this.queueDisconnect(
+        id,
+        next === BotStatus.disabled ? BotStatus.disabled : BotStatus.stopped,
+        bot.userId,
+      );
+    }
+
+    return { bot: AdminUtils.serializeBot(updated), queued: true };
+  }
+
+  static async restart(actor: BotActor, id: number): Promise<BotActionResult> {
+    await this.requireMutable(actor);
+    if (!Number.isInteger(id)) {
+      throw new AdminServiceError(400, "Bot id is invalid");
+    }
+
+    const bot = await this.requireBot(actor, id);
+    this.assertNotQueued(bot.status);
+    if (actor.role === "user" && bot.status === BotStatus.disabled) {
+      throw new AdminServiceError(403, "Bot is disabled");
+    }
+    if (actor.role === "user" && bot.status === BotStatus.expired) {
+      throw new AdminServiceError(
+        402,
+        "Bot subscription expired — renew to continue"
+      );
+    }
+    if (bot.user?.disabled) {
+      throw new AdminServiceError(409, "Owner is disabled");
+    }
+    if (bot.status === BotStatus.disabled) {
+      throw new AdminServiceError(409, "Bot is disabled");
+    }
+    this.assertNotExpired(bot.expiresAt);
+
+    const updated = await prisma.bot.update({
+      where: { id },
+      data: { status: BotStatus.queued, isActive: false },
+    });
+
+    await this.writeLog({
+      level: LogLevel.info,
+      message: `Bot #${id} restart queued`,
+      botId: id,
+      ...(bot.userId ? { userId: bot.userId } : {}),
+    });
+    this.queueRestart(updated);
+
+    return { bot: AdminUtils.serializeBot(updated), queued: true };
   }
 
   static async listLogs(

@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft2 } from "iconsax-react";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
+import { toastBotAction } from "@/lib/bot-action-toast";
 import { BotControls, statusClass } from "@/components/admin/bot-controls";
 import { TargetSpaceFields, targetSpaceFromIds } from "@/components/bots/target-space";
 import {
@@ -119,11 +120,7 @@ export default function AdminBotManagerPage() {
       { id: botId, action },
       {
         onSuccess: (result) =>
-          toast.success(
-            action === "enable"
-              ? `Bot #${botId} enabled`
-              : `Bot #${botId} marked ${result.bot.status}`,
-          ),
+          toastBotAction(botId, action, result.queued, result.bot.status),
         onError: (error) => toast.error(errorMessage(error, "Could not update bot")),
       },
     );
@@ -176,7 +173,11 @@ export default function AdminBotManagerPage() {
         onSuccess: (result) => {
           setForm({ ...formFromBot(result.bot), discordToken: "" });
           setEditOpen(false);
-          toast.success(`Bot #${result.bot.id} updated`);
+          toast.success(
+            result.queued
+              ? `Bot #${result.bot.id} saved — Discord reconnect runs in background`
+              : `Bot #${result.bot.id} updated`,
+          );
         },
         onError: (error) => toast.error(errorMessage(error, "Could not update bot")),
       },
@@ -202,7 +203,8 @@ export default function AdminBotManagerPage() {
               {validId ? `BOT #${id}` : "BOT"}
             </h2>
             <p className="mt-3 max-w-md text-sm text-muted-foreground">
-              Inspect this client, edit its wire settings, and read its log.
+              Inspect this client, edit wire settings, and read its log. Start,
+              stop, and restart queue in the background.
             </p>
           </div>
           {bot ? (
@@ -210,13 +212,17 @@ export default function AdminBotManagerPage() {
               <p className={`text-xs tracking-wider uppercase ${statusClass(bot.status)}`}>
                 {bot.status}
               </p>
-              <Button variant="outline" onClick={openEdit}>
+              <Button
+                variant="outline"
+                onClick={openEdit}
+                disabled={bot.status === "queued"}
+              >
                 Edit
               </Button>
               <BotControls
                 id={bot.id}
                 status={bot.status}
-                pending={setStatus.isPending}
+                pending={setStatus.isPending || bot.status === "queued"}
                 onAction={changeStatus}
                 showManage={false}
               />

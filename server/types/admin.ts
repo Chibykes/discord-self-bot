@@ -49,6 +49,17 @@ export type AdminBotDetail = AdminBot & {
   hasTelegramBotToken: boolean;
 };
 
+/** Status flip returned immediately; Discord connect/destroy finishes in-process. */
+export type BotActionResult = {
+  bot: AdminBot;
+  queued: boolean;
+};
+
+export type BotDetailActionResult = {
+  bot: AdminBotDetail;
+  queued: boolean;
+};
+
 export type AdminLog = {
   id: string;
   level: string;

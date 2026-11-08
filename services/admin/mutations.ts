@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { scheduleBotStatusRefresh } from "@/lib/bot-action-toast";
 import {
   adjustUserBalance,
   createBot,
@@ -9,6 +10,7 @@ import {
   deleteDepositMethod,
   disableBot,
   enableBot,
+  restartBot,
   startBot,
   stopBot,
   updateBillingRate,
@@ -53,7 +55,10 @@ export function useCreateBot() {
   const invalidate = useAdminInvalidator();
   return useMutation({
     mutationFn: (input: CreateBotRequest) => createBot(input),
-    onSettled: invalidate,
+    onSettled: (data) => {
+      if (data?.queued) scheduleBotStatusRefresh(invalidate);
+      else invalidate();
+    },
   });
 }
 
@@ -62,7 +67,10 @@ export function useUpdateBot() {
   return useMutation({
     mutationFn: ({ id, ...input }: UpdateBotRequest & { id: number }) =>
       updateBot(id, input),
-    onSettled: invalidate,
+    onSettled: (data) => {
+      if (data?.queued) scheduleBotStatusRefresh(invalidate);
+      else invalidate();
+    },
   });
 }
 
@@ -72,10 +80,14 @@ export function useSetBotStatus() {
     mutationFn: ({ id, action }: { id: number; action: BotStatusAction }) => {
       if (action === "start") return startBot(id);
       if (action === "stop") return stopBot(id);
+      if (action === "restart") return restartBot(id);
       if (action === "enable") return enableBot(id);
       return disableBot(id);
     },
-    onSuccess: invalidate,
+    onSuccess: (data) => {
+      if (data.queued) scheduleBotStatusRefresh(invalidate);
+      else invalidate();
+    },
   });
 }
 

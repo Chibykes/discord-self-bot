@@ -73,10 +73,13 @@ export type BotsResponse = {
 
 export type BotResponse = {
   bot: AdminBot;
+  /** True when Discord connect/destroy continues after the HTTP response. */
+  queued?: boolean;
 };
 
 export type BotDetailResponse = {
   bot: AdminBotDetail;
+  queued?: boolean;
 };
 
 export type LogsResponse = {

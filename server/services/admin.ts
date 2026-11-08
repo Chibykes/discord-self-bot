@@ -149,7 +149,10 @@ export class AdminService {
 
     if (disabled === true) {
       const live = await prisma.bot.findMany({
-        where: { userId: id, status: BotStatus.running },
+        where: {
+          userId: id,
+          status: { in: [BotStatus.running, BotStatus.queued] },
+        },
         select: { id: true },
       });
       await Promise.all(live.map((bot) => BotRuntime.stop(bot.id)));
@@ -223,16 +226,20 @@ export class AdminService {
     return BotService.get(adminActor, id);
   }
 
-  static createBot(input: CreateBotInput): Promise<AdminBot> {
+  static createBot(input: CreateBotInput) {
     return BotService.create(adminActor, input);
   }
 
-  static updateBot(id: number, input: UpdateBotInput): Promise<AdminBotDetail> {
+  static updateBot(id: number, input: UpdateBotInput) {
     return BotService.update(adminActor, id, input);
   }
 
-  static setBotStatus(id: number, status: string): Promise<AdminBot> {
+  static setBotStatus(id: number, status: string) {
     return BotService.setStatus(adminActor, id, status);
+  }
+
+  static restartBot(id: number) {
+    return BotService.restart(adminActor, id);
   }
 
   static async deleteBot(id: number): Promise<void> {

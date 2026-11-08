@@ -16,7 +16,7 @@ import type {
 } from "@/services/admin/types";
 import routes from "@/services/routes";
 
-export type UserBotAction = "start" | "pause" | "stop";
+export type UserBotAction = "start" | "pause" | "stop" | "restart";
 
 export async function getMe() {
   const response = await api.get<ApiSuccess<MeResponse>>(routes.me);
@@ -101,6 +101,13 @@ export async function pauseMyBot(id: number) {
 
 export async function stopMyBot(id: number) {
   const response = await api.post<ApiSuccess<BotResponse>>(routes.meBots.botStop(id));
+  return response.data.data;
+}
+
+export async function restartMyBot(id: number) {
+  const response = await api.post<ApiSuccess<BotResponse>>(
+    routes.meBots.botRestart(id),
+  );
   return response.data.data;
 }
 

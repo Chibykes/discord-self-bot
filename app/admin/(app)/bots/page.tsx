@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
+import { toastBotAction } from "@/lib/bot-action-toast";
 import { UserCombobox } from "@/components/admin/user-combobox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -81,11 +82,7 @@ export default function AdminBotsPage() {
       { id, action },
       {
         onSuccess: (result) =>
-          toast.success(
-            action === "enable"
-              ? `Bot #${id} enabled`
-              : `Bot #${id} marked ${result.bot.status}`,
-          ),
+          toastBotAction(id, action, result.queued, result.bot.status),
         onError: (error) => toast.error(errorMessage(error, "Could not update bot")),
       },
     );
@@ -144,7 +141,11 @@ export default function AdminBotsPage() {
           setJoinMessageTemplate("standard");
           setExpiresAt("");
           setOpen(false);
-          toast.success(`Bot #${result.bot.id} created and started`);
+          toast.success(
+            result.queued
+              ? `Bot #${result.bot.id} created — Discord start runs in background`
+              : `Bot #${result.bot.id} created`,
+          );
         },
         onError: (error) => {
           setOpen(false);
@@ -163,8 +164,8 @@ export default function AdminBotsPage() {
           </p>
           <h2 className="font-display mt-3 text-4xl leading-none">BOTS</h2>
           <p className="mt-3 max-w-md text-sm text-muted-foreground">
-            Create a client, then start, stop, or disable it. Connections stay
-            open until you take them down.
+            Create a client, then start, stop, restart, or disable it. Discord
+            connect and disconnect finish in the background — page stays usable.
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
