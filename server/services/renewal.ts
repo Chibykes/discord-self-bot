@@ -56,7 +56,12 @@ export class RenewalService {
           { isActive: true },
           {
             status: {
-              in: [BotStatus.running, BotStatus.stopped, BotStatus.expired],
+              in: [
+                BotStatus.running,
+                BotStatus.stopped,
+                BotStatus.expired,
+                BotStatus.queued,
+              ],
             },
           },
         ],
@@ -109,7 +114,9 @@ export class RenewalService {
     const stale = await prisma.bot.findMany({
       where: {
         expiresAt: { lte: now },
-        status: { in: [BotStatus.running, BotStatus.stopped] },
+        status: {
+          in: [BotStatus.running, BotStatus.stopped, BotStatus.queued],
+        },
       },
       take: 50,
       orderBy: { expiresAt: "asc" },

@@ -79,6 +79,13 @@ export async function stopBot(id: number) {
   return response.data.data;
 }
 
+export async function restartBot(id: number) {
+  const response = await api.post<ApiSuccess<BotResponse>>(
+    routes.admin.botRestart(id),
+  );
+  return response.data.data;
+}
+
 export async function disableBot(id: number) {
   const response = await api.post<ApiSuccess<BotResponse>>(routes.admin.botDisable(id));
   return response.data.data;

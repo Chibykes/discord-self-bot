@@ -66,8 +66,8 @@ export default class AdminController {
 
   static async createBot(req: Request) {
     const input = await GeneralUtils.readJson(req);
-    return HttpResponse.send(201, async () => ({
-      bot: await AdminService.createBot({
+    return HttpResponse.send(201, async () =>
+      AdminService.createBot({
         ...(GeneralUtils.text(input.userId)
           ? { userId: GeneralUtils.text(input.userId) }
           : {}),
@@ -85,13 +85,13 @@ export default class AdminController {
           ? { joinMessageTemplate: GeneralUtils.text(input.joinMessageTemplate) }
           : {}),
       }),
-    }));
+    );
   }
 
   static async updateBot(req: Request, id: string) {
     const input = await GeneralUtils.readJson(req);
-    return HttpResponse.send(200, async () => ({
-      bot: await AdminService.updateBot(Number(id), {
+    return HttpResponse.send(200, async () =>
+      AdminService.updateBot(Number(id), {
         ...("userId" in input ? { userId: GeneralUtils.text(input.userId) } : {}),
         ...("discordToken" in input
           ? { discordToken: GeneralUtils.text(input.discordToken) }
@@ -121,13 +121,17 @@ export default class AdminController {
           ? { joinMessageTemplate: GeneralUtils.text(input.joinMessageTemplate) }
           : {}),
       }),
-    }));
+    );
   }
 
   static setBotStatus(id: string, status: string) {
-    return HttpResponse.send(200, async () => ({
-      bot: await AdminService.setBotStatus(Number(id), status),
-    }));
+    return HttpResponse.send(200, async () =>
+      AdminService.setBotStatus(Number(id), status),
+    );
+  }
+
+  static restartBot(id: string) {
+    return HttpResponse.send(200, async () => AdminService.restartBot(Number(id)));
   }
 
   static deleteBot(id: string) {

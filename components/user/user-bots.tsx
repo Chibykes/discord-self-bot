@@ -36,6 +36,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { ApiError } from "@/lib/api";
+import { toastBotAction } from "@/lib/bot-action-toast";
 import { formatCredits, toStoredCredits } from "@/lib/credits";
 import type { UserBotAction } from "@/services/me";
 import { useCreateMyBot, useSetMyBotStatus } from "@/services/me/mutations";
@@ -103,11 +104,7 @@ export function UserBots() {
       { id, action },
       {
         onSuccess: (result) =>
-          toast.success(
-            action === "pause"
-              ? `Bot #${id} paused`
-              : `Bot #${id} marked ${result.bot.status}`
-          ),
+          toastBotAction(id, action, result.queued, result.bot.status),
         onError: (error) =>
           toast.error(errorMessage(error, "Could not update bot")),
       }
@@ -167,7 +164,11 @@ export function UserBots() {
           setJoinMessageTemplate("standard");
           setPeriods(1);
           setOpen(false);
-          toast.success(`Bot #${result.bot.id} created and started`);
+          toast.success(
+            result.queued
+              ? `Bot #${result.bot.id} created — Discord start runs in background`
+              : `Bot #${result.bot.id} created`,
+          );
         },
         onError: (error) => {
           setOpen(false);
@@ -186,8 +187,8 @@ export function UserBots() {
           </p>
           <h1 className="font-display mt-3 text-4xl leading-none">BOTS</h1>
           <p className="mt-3 max-w-md text-sm text-muted-foreground">
-            {bots.length} clients. {running} on the wire. Pause or stop yours.
-            Disable stays with the operator.
+            {bots.length} clients. {running} on the wire. Start, stop, and
+            restart queue in the background. Disable stays with the operator.
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

@@ -1,4 +1,9 @@
-export type BotStatus = "running" | "stopped" | "disabled" | "expired";
+export type BotStatus =
+  | "running"
+  | "stopped"
+  | "disabled"
+  | "expired"
+  | "queued";
 
 export type MockBot = {
   id: number;

@@ -39,8 +39,8 @@ export class MeBotsController {
     const limited = this.rateLimited(actor.userId, "create");
     if (limited) return limited;
     const input = await GeneralUtils.readJson(req);
-    return HttpResponse.send(201, async () => ({
-      bot: await BotService.create(actor, {
+    return HttpResponse.send(201, async () =>
+      BotService.create(actor, {
         discordToken: GeneralUtils.text(input.discordToken),
         channelId:
           GeneralUtils.text(input.discordChannelId) ||
@@ -58,7 +58,7 @@ export class MeBotsController {
           ? { joinMessageTemplate: GeneralUtils.text(input.joinMessageTemplate) }
           : {}),
       }),
-    }));
+    );
   }
 
   static async getBot(id: string) {
@@ -73,8 +73,8 @@ export class MeBotsController {
     const { actor, response } = await this.actor();
     if (!actor) return response;
     const input = await GeneralUtils.readJson(req);
-    return HttpResponse.send(200, async () => ({
-      bot: await BotService.update(actor, Number(id), {
+    return HttpResponse.send(200, async () =>
+      BotService.update(actor, Number(id), {
         ...("discordToken" in input
           ? { discordToken: GeneralUtils.text(input.discordToken) }
           : {}),
@@ -103,7 +103,7 @@ export class MeBotsController {
           ? { joinMessageTemplate: GeneralUtils.text(input.joinMessageTemplate) }
           : {}),
       }),
-    }));
+    );
   }
 
   static async renewBot(id: string) {
@@ -119,31 +119,41 @@ export class MeBotsController {
     if (!actor) return response;
     const limited = this.rateLimited(actor.userId, "start");
     if (limited) return limited;
-    return HttpResponse.send(200, async () => ({
-      bot: await BotService.setStatus(actor, Number(id), "running"),
-    }));
+    return HttpResponse.send(200, async () =>
+      BotService.setStatus(actor, Number(id), "running"),
+    );
   }
 
   static async pause(id: string) {
     const { actor, response } = await this.actor();
     if (!actor) return response;
     const botId = Number(id);
-    return HttpResponse.send(200, async () => ({
-      bot: await BotService.setStatus(
+    return HttpResponse.send(200, async () =>
+      BotService.setStatus(
         actor,
         botId,
         "stopped",
-        `Bot #${botId} paused`,
+        `Bot #${botId} pause queued`,
       ),
-    }));
+    );
   }
 
   static async stop(id: string) {
     const { actor, response } = await this.actor();
     if (!actor) return response;
-    return HttpResponse.send(200, async () => ({
-      bot: await BotService.setStatus(actor, Number(id), "stopped"),
-    }));
+    return HttpResponse.send(200, async () =>
+      BotService.setStatus(actor, Number(id), "stopped"),
+    );
+  }
+
+  static async restart(id: string) {
+    const { actor, response } = await this.actor();
+    if (!actor) return response;
+    const limited = this.rateLimited(actor.userId, "restart");
+    if (limited) return limited;
+    return HttpResponse.send(200, async () =>
+      BotService.restart(actor, Number(id)),
+    );
   }
 
   static async listLogs(req: Request) {

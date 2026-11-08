@@ -58,4 +58,9 @@ export type ListLogsParams = {
   limit?: number;
 };
 
-export type BotStatusAction = "start" | "stop" | "disable" | "enable";
+export type BotStatusAction =
+  | "start"
+  | "stop"
+  | "restart"
+  | "disable"
+  | "enable";

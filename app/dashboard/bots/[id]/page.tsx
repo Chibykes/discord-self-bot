@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft2 } from "iconsax-react";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
+import { toastBotAction } from "@/lib/bot-action-toast";
 import { formatCredits, toStoredCredits } from "@/lib/credits";
 import { BotControls, statusClass } from "@/components/admin/bot-controls";
 import { TargetSpaceFields, targetSpaceFromIds } from "@/components/bots/target-space";
@@ -104,11 +105,7 @@ export default function UserBotPage() {
       { id: botId, action },
       {
         onSuccess: (result) =>
-          toast.success(
-            action === "pause"
-              ? `Bot #${botId} paused`
-              : `Bot #${botId} marked ${result.bot.status}`,
-          ),
+          toastBotAction(botId, action, result.queued, result.bot.status),
         onError: (error) => toast.error(errorMessage(error, "Could not update bot")),
       },
     );
@@ -151,9 +148,13 @@ export default function UserBotPage() {
         ...(form.discordToken.trim() ? { discordToken: form.discordToken.trim() } : {}),
       },
       {
-        onSuccess: () => {
+        onSuccess: (result) => {
           setEditOpen(false);
-          toast.success(`Bot #${bot.id} updated`);
+          toast.success(
+            result.queued
+              ? `Bot #${bot.id} saved — Discord reconnect runs in background`
+              : `Bot #${bot.id} updated`,
+          );
         },
         onError: (error) => toast.error(errorMessage(error, "Could not update bot")),
       },
@@ -208,7 +209,12 @@ export default function UserBotPage() {
               <Button
                 variant="outline"
                 onClick={openEdit}
-                disabled={locked || bot.status === "disabled" || bot.status === "expired"}
+                disabled={
+                  locked ||
+                  bot.status === "disabled" ||
+                  bot.status === "expired" ||
+                  bot.status === "queued"
+                }
               >
                 Edit
               </Button>
@@ -217,7 +223,7 @@ export default function UserBotPage() {
                 status={bot.status}
                 scope="user"
                 showManage={false}
-                pending={locked || setStatus.isPending}
+                pending={locked || setStatus.isPending || bot.status === "queued"}
                 onAction={(botId, action) => changeStatus(botId, action as UserBotAction)}
               />
             </div>

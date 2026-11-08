@@ -8,6 +8,8 @@ export type {
   AdminLog,
   AdminOverview,
   AdminUser,
+  BotActionResult,
+  BotDetailActionResult,
   BotRecord,
   BotStatus,
   CreateBotInput,

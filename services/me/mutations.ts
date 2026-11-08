@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { scheduleBotStatusRefresh } from "@/lib/bot-action-toast";
 import {
   createMyBot,
   createMyDeposit,
   pauseMyBot,
   renewMyBot,
+  restartMyBot,
   startMyBot,
   stopMyBot,
   updateMyBot,
@@ -11,7 +13,6 @@ import {
   type UserBotAction,
 } from "@/services/me";
 import type { CreateBotRequest, UpdateBotRequest } from "@/services/admin/types";
-import queryKeys from "@/services/query-keys";
 
 function useMeInvalidator() {
   const queryClient = useQueryClient();
@@ -50,7 +51,10 @@ export function useCreateMyBot() {
   const invalidate = useMeInvalidator();
   return useMutation({
     mutationFn: (input: Omit<CreateBotRequest, "userId">) => createMyBot(input),
-    onSettled: invalidate,
+    onSettled: (data) => {
+      if (data?.queued) scheduleBotStatusRefresh(invalidate);
+      else invalidate();
+    },
   });
 }
 
@@ -59,7 +63,10 @@ export function useUpdateMyBot() {
   return useMutation({
     mutationFn: ({ id, ...input }: Omit<UpdateBotRequest, "userId"> & { id: number }) =>
       updateMyBot(id, input),
-    onSettled: invalidate,
+    onSettled: (data) => {
+      if (data?.queued) scheduleBotStatusRefresh(invalidate);
+      else invalidate();
+    },
   });
 }
 
@@ -69,8 +76,12 @@ export function useSetMyBotStatus() {
     mutationFn: ({ id, action }: { id: number; action: UserBotAction }) => {
       if (action === "start") return startMyBot(id);
       if (action === "pause") return pauseMyBot(id);
+      if (action === "restart") return restartMyBot(id);
       return stopMyBot(id);
     },
-    onSuccess: invalidate,
+    onSuccess: (data) => {
+      if (data.queued) scheduleBotStatusRefresh(invalidate);
+      else invalidate();
+    },
   });
 }
