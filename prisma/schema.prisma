@@ -49,6 +49,10 @@ enum DepositProvider {
   paystack
 }
 
+enum ExtraToolKind {
+  friend_welcome
+}
+
 model User {
   id            String         @id @default(cuid())
   name          String
@@ -63,6 +67,7 @@ model User {
   logs          ActivityLog[]
   walletLedger  WalletLedger[]
   deposits      Deposit[]
+  extraTools    ExtraTool[]
 
   @@map("users")
 }
@@ -91,6 +96,7 @@ model Bot {
   updatedAt                   DateTime            @updatedAt @map("updated_at")
   logs                        ActivityLog[]
   walletLedger                WalletLedger[]
+  extraToolAttachments        ExtraToolAttachment[]
 
   @@index([owner])
   @@index([userId])
@@ -191,4 +197,36 @@ model BotPrice {
   updatedAt        DateTime @updatedAt @map("updated_at")
 
   @@map("bot_prices")
+}
+
+model ExtraTool {
+  id          String                 @id @default(cuid())
+  userId      String                 @map("user_id")
+  user        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind        ExtraToolKind
+  enabled     Boolean                @default(true)
+  createdAt   DateTime               @default(now()) @map("created_at")
+  updatedAt   DateTime               @updatedAt @map("updated_at")
+  attachments ExtraToolAttachment[]
+
+  @@unique([userId, kind])
+  @@index([userId])
+  @@index([kind])
+  @@map("extra_tools")
+}
+
+model ExtraToolAttachment {
+  id          String    @id @default(cuid())
+  extraToolId String    @map("extra_tool_id")
+  extraTool   ExtraTool @relation(fields: [extraToolId], references: [id], onDelete: Cascade)
+  botId       Int       @map("bot_id")
+  bot         Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
+  message     String
+  enabled     Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@unique([extraToolId, botId])
+  @@index([botId])
+  @@map("extra_tool_attachments")
 }

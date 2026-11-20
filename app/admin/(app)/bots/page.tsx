@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/sheet";
 import { Hashtag, People } from "iconsax-react";
 import { BotControls, statusClass } from "@/components/admin/bot-controls";
+import { BotExtraToolIcons } from "@/lib/extra-tool-icons";
 import { TargetSpaceFields, type TargetSpace } from "@/components/bots/target-space";
 import {
   TelegramFields,
@@ -290,18 +291,19 @@ export default function AdminBotsPage() {
       ) : null}
 
       <div className="border border-border bg-[var(--surface)]">
-        <div className="hidden grid-cols-[4rem_1fr_1.2fr_1fr_7rem_7rem] gap-4 border-b border-border px-5 py-3 text-[10px] tracking-wider text-muted-foreground uppercase lg:grid">
+        <div className="hidden grid-cols-[4rem_1fr_1.2fr_1fr_5rem_7rem_7rem] gap-4 border-b border-border px-5 py-3 text-[10px] tracking-wider text-muted-foreground uppercase lg:grid">
           <span>ID</span>
           <span>Owner</span>
           <span>Discord</span>
           <span>Guild / channel</span>
+          <span>Tools</span>
           <span>Status</span>
           <span className="text-right">Control</span>
         </div>
         {bots.map((bot) => (
           <div
             key={bot.id}
-            className="grid gap-3 border-b border-border px-5 py-4 last:border-0 lg:grid-cols-[4rem_1fr_1.2fr_1fr_7rem_7rem] lg:items-center"
+            className="grid gap-3 border-b border-border px-5 py-4 last:border-0 lg:grid-cols-[4rem_1fr_1.2fr_1fr_5rem_7rem_7rem] lg:items-center"
           >
             <p className="font-mono text-sm text-[var(--accent-brand)]">#{bot.id}</p>
             <div>
@@ -310,6 +312,9 @@ export default function AdminBotsPage() {
                 {bot.discordDisplayName || bot.discordUsername || "Not connected"}
               </p>
               <BotNotesLine notes={bot.notes} className="mt-0.5" />
+              <div className="mt-1 lg:hidden">
+                <BotExtraToolIcons tools={bot.extraTools} size={14} />
+              </div>
             </div>
             <div className="hidden lg:block">
               <p>{bot.discordDisplayName || bot.discordUsername || "—"}</p>
@@ -325,6 +330,9 @@ export default function AdminBotsPage() {
               ) : null}
               <span>{bot.guildId || bot.channelId || "—"}</span>
             </p>
+            <div className="hidden lg:block">
+              <BotExtraToolIcons tools={bot.extraTools} size={16} />
+            </div>
             <p className={`text-xs tracking-wider uppercase ${statusClass(bot.status)}`}>
               {bot.status}
             </p>

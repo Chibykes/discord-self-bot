@@ -36,4 +36,6 @@ export interface Config {
   PREFERRED_NOTIFICATION_METHOD?: "discord" | "telegram";
   JOIN_MESSAGE_TEMPLATE?: "standard" | "legacy";
   EXPIRES_AT?: string | null;
+  /** DM sent when friendship becomes FRIEND; null/empty disables handler */
+  FRIEND_WELCOME_MESSAGE?: string | null;
 }

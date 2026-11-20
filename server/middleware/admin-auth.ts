@@ -19,6 +19,21 @@ export class AdminAuth {
     return !["GET", "HEAD", "OPTIONS"].includes(req.method.toUpperCase());
   }
 
+  /** localhost and 127.0.0.1 are the same loopback host for local CSRF checks. */
+  private static sameOrigin(actual: URL, expected: URL) {
+    if (actual.origin === expected.origin) return true;
+    const loopback = new Set(["localhost", "127.0.0.1"]);
+    const actualPort = actual.port || (actual.protocol === "https:" ? "443" : "80");
+    const expectedPort =
+      expected.port || (expected.protocol === "https:" ? "443" : "80");
+    return (
+      actual.protocol === expected.protocol &&
+      actualPort === expectedPort &&
+      loopback.has(actual.hostname) &&
+      loopback.has(expected.hostname)
+    );
+  }
+
   /** Reject cross-site cookie-auth mutations (defense beyond SameSite=lax). */
   private static csrfOk(req: Request) {
     if (!this.isMutating(req)) return true;
@@ -35,7 +50,7 @@ export class AdminAuth {
     const origin = req.headers.get("origin");
     if (origin) {
       try {
-        return new URL(origin).origin === expected.origin;
+        return this.sameOrigin(new URL(origin), expected);
       } catch {
         return false;
       }
@@ -44,7 +59,7 @@ export class AdminAuth {
     const referer = req.headers.get("referer");
     if (!referer) return true;
     try {
-      return new URL(referer).origin === expected.origin;
+      return this.sameOrigin(new URL(referer), expected);
     } catch {
       return false;
     }

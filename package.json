@@ -21,7 +21,7 @@
     "start:pm2": "pnpm build && pm2 start ecosystem.config.cjs",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
-    "docker:local:up": "docker compose -f docker-compose.local.yml up -d",
+    "docker:local:up": "docker compose -f docker-compose.local.yml up -d --build",
     "docker:local:down": "docker compose -f docker-compose.local.yml down"
   },
   "dependencies": {

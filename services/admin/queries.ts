@@ -3,15 +3,18 @@ import {
   getBot,
   getBotPrice,
   getOverview,
+  getTool,
   listBillingDeposits,
   listBillingRates,
   listBots,
   listDepositMethods,
   listLogs,
+  listTools,
   listUsers,
 } from "@/services/admin";
 import queryKeys from "@/services/query-keys";
 import type { ListBotsParams, ListLogsParams, ListUsersParams } from "@/services/admin/types";
+import type { ListExtraToolsParams } from "@/services/extra-tools/types";
 
 export function adminOverviewQuery() {
   return {
@@ -104,5 +107,20 @@ export function useAdminBillingDeposits(
   return useQuery({
     queryKey: queryKeys.admin.billing.deposits(params),
     queryFn: () => listBillingDeposits(params),
+  });
+}
+
+export function useAdminTools(params: ListExtraToolsParams = {}) {
+  return useQuery({
+    queryKey: queryKeys.admin.tools(params),
+    queryFn: () => listTools(params),
+  });
+}
+
+export function useAdminTool(id: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.admin.tool(id),
+    queryFn: () => getTool(id),
+    enabled: enabled && Boolean(id),
   });
 }

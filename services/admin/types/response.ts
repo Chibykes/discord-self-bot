@@ -1,3 +1,5 @@
+import type { BotExtraToolRef } from "@/services/extra-tools/types";
+
 export type AdminUser = {
   id: string;
   name: string;
@@ -27,6 +29,7 @@ export type AdminBot = {
   isActive: boolean;
   notes: string | null;
   createdAt: string;
+  extraTools: BotExtraToolRef[];
 };
 
 export type AdminBotDetail = AdminBot & {

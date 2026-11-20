@@ -20,6 +20,15 @@ import type {
   UserResponse,
   UsersResponse,
 } from "@/services/admin/types";
+import type {
+  CreateAttachmentRequest,
+  CreateExtraToolRequest,
+  ExtraTool,
+  ExtraToolAttachment,
+  ListExtraToolsParams,
+  UpdateAttachmentRequest,
+  UpdateExtraToolRequest,
+} from "@/services/extra-tools/types";
 import { api } from "@/lib/api";
 
 export async function getOverview() {
@@ -225,5 +234,66 @@ export async function adjustUserBalance(input: {
   const response = await api.post<
     ApiSuccess<{ balance: number; ledgerId: string }>
   >(routes.admin.billing.adjust, input);
+  return response.data.data;
+}
+
+export async function listTools(params: ListExtraToolsParams = {}) {
+  const response = await api.get<ApiSuccess<{ tools: ExtraTool[] }>>(
+    routes.admin.tools.tools,
+    { params },
+  );
+  return response.data.data;
+}
+
+export async function getTool(id: string) {
+  const response = await api.get<ApiSuccess<{ tool: ExtraTool }>>(
+    routes.admin.tools.tool(id),
+  );
+  return response.data.data;
+}
+
+export async function createTool(input: CreateExtraToolRequest) {
+  const response = await api.post<ApiSuccess<{ tool: ExtraTool }>>(
+    routes.admin.tools.tools,
+    input,
+  );
+  return response.data.data;
+}
+
+export async function updateTool(id: string, input: UpdateExtraToolRequest) {
+  const response = await api.patch<
+    ApiSuccess<{ tool: ExtraTool; queuedBotIds: number[] }>
+  >(routes.admin.tools.tool(id), input);
+  return response.data.data;
+}
+
+export async function createToolAttachment(
+  toolId: string,
+  input: CreateAttachmentRequest,
+) {
+  const response = await api.post<
+    ApiSuccess<{ attachment: ExtraToolAttachment; queued: boolean }>
+  >(routes.admin.tools.attachments(toolId), input);
+  return response.data.data;
+}
+
+export async function updateToolAttachment(
+  toolId: string,
+  attachmentId: string,
+  input: UpdateAttachmentRequest,
+) {
+  const response = await api.patch<
+    ApiSuccess<{ attachment: ExtraToolAttachment; queued: boolean }>
+  >(routes.admin.tools.attachment(toolId, attachmentId), input);
+  return response.data.data;
+}
+
+export async function deleteToolAttachment(
+  toolId: string,
+  attachmentId: string,
+) {
+  const response = await api.delete<ApiSuccess<{ queued: boolean }>>(
+    routes.admin.tools.attachment(toolId, attachmentId),
+  );
   return response.data.data;
 }
