@@ -11,6 +11,7 @@ import type { Config } from "@/server/types";
 import { GeneralUtils } from "@/server/utils";
 import { AppLogger, type Logger } from "@/server/utils/logger";
 import Telegram from "@/server/lib/telegram";
+import { solveDiscordCaptcha } from "@/server/lib/nonecap-captcha";
 
 import { RateLimit } from "@/server/utils/rate-limit";
 
@@ -41,7 +42,10 @@ export default class Discord {
   private stopping = false;
 
   constructor(config: Config, hooks: DiscordHooks = {}) {
-    this.client = new Client({});
+    this.client = new Client({
+      captchaRetryLimit: 3,
+      captchaSolver: solveDiscordCaptcha,
+    });
     this.config = config;
     this.hooks = hooks;
     this.log = AppLogger.child(config.OWNER, config.ID);
@@ -427,11 +431,24 @@ export default class Discord {
     return type === FRIEND || type === "FRIEND";
   }
 
+  private isCaptchaError(error: unknown) {
+    if (!error || typeof error !== "object") return false;
+    const message =
+      error instanceof Error ? error.message : String(error ?? "");
+    return (
+      message.includes("CAPTCHA_SOLVER_NOT_IMPLEMENTED") ||
+      message.includes("CAPTCHA_SOLVER_NOT_CONFIGURED") ||
+      message.toLowerCase().includes("captcha")
+    );
+  }
+
   private isDiscordServerError(error: unknown) {
     if (!error || typeof error !== "object") return false;
+    if (this.isCaptchaError(error)) return false;
     const code = "code" in error ? Number(error.code) : NaN;
     const status = "status" in error ? Number(error.status) : NaN;
-    const httpStatus = "httpStatus" in error ? Number(error.httpStatus) : NaN;
+    const httpStatus =
+      "httpStatus" in error ? Number(error.httpStatus) : NaN;
     return code === 500 || status === 500 || httpStatus === 500;
   }
 

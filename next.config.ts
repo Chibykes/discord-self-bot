@@ -22,6 +22,7 @@ const nextConfig: NextConfig = {
     "discord.js-selfbot-v13",
     "@trickstarcandina/discordjs-selfbot",
     "node-telegram-bot-api",
+    "nonecap",
   ],
 };
 
