@@ -492,7 +492,7 @@ export default class Discord {
     }
 
     const user = await this.client.users.fetch(userId);
-    const delayMs = 15_000 + Math.floor(Math.random() * 30_001);
+    const delayMs = 5_000 + Math.floor(Math.random() * 10_001);
     this.record("info", "Friend welcome DM scheduled", {
       userId,
       username: user.username,
