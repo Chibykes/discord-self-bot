@@ -18,13 +18,14 @@ import {
   type AdminLog,
   type BotActionResult,
   type BotDetailActionResult,
+  type BotRecord,
   type CreateBotInput,
   type ListBotsQuery,
   type ListLogsQuery,
   type UpdateBotInput,
   type WriteLogInput,
 } from "@/server/types";
-import { AdminUtils } from "@/server/utils/admin";
+import { AdminUtils, botExtraToolsInclude } from "@/server/utils/admin";
 import { AppLogger } from "@/server/utils/logger";
 
 export type BotActor = { role: "admin" } | { role: "user"; userId: string };
@@ -162,6 +163,29 @@ export class BotService {
     });
   }
 
+  /**
+   * If bot is running, queue a reconnect so runtime reloads config
+   * (e.g. Extra Tools attachments). Returns true when a reload was queued.
+   */
+  static async reloadRuntimeIfRunning(botId: number): Promise<boolean> {
+    if (!Number.isInteger(botId)) return false;
+    const bot = await prisma.bot.findUnique({ where: { id: botId } });
+    if (!bot || bot.status !== BotStatus.running) return false;
+
+    const queuedBot = await prisma.bot.update({
+      where: { id: botId },
+      data: { status: BotStatus.queued, isActive: false },
+    });
+    await this.writeLog({
+      level: LogLevel.info,
+      message: `Bot #${botId} reconnect queued`,
+      botId,
+      ...(bot.userId ? { userId: bot.userId } : {}),
+    });
+    this.queueRestart(queuedBot);
+    return true;
+  }
+
   /** Clear orphaned queued rows after a process crash (no in-flight work). */
   static async clearOrphanedQueues() {
     const result = await prisma.bot.updateMany({
@@ -196,13 +220,24 @@ export class BotService {
     return actor.role === "user" ? { userId: actor.userId } : {};
   }
 
+  /** Keep attached tools on mutation responses (update() rows omit includes). */
+  private static withTools<T extends object>(
+    bot: T,
+    source: { extraToolAttachments?: BotRecord["extraToolAttachments"] },
+  ) {
+    return {
+      ...bot,
+      extraToolAttachments: source.extraToolAttachments,
+    };
+  }
+
   private static async requireBot(actor: BotActor, id: number) {
     if (!Number.isInteger(id)) {
       throw new AdminServiceError(400, "Bot id is invalid");
     }
     const bot = await prisma.bot.findFirst({
       where: { id, ...this.owned(actor) },
-      include: { user: true },
+      include: { user: true, ...botExtraToolsInclude },
     });
     if (!bot) throw new AdminServiceError(404, "Bot not found");
     return bot;
@@ -250,6 +285,7 @@ export class BotService {
       where,
       orderBy: { createdAt: "desc" },
       take: query.limit ?? 50,
+      include: botExtraToolsInclude,
     });
     return bots.map((bot) => AdminUtils.serializeBot(bot));
   }
@@ -546,10 +582,16 @@ export class BotService {
         ...(userId ? { userId } : {}),
       });
       this.queueRestart(queuedBot);
-      return { bot: AdminUtils.serializeBotDetail(queuedBot), queued: true };
+      return {
+        bot: AdminUtils.serializeBotDetail(this.withTools(queuedBot, existing)),
+        queued: true,
+      };
     }
 
-    return { bot: AdminUtils.serializeBotDetail(bot), queued: false };
+    return {
+      bot: AdminUtils.serializeBotDetail(this.withTools(bot, existing)),
+      queued: false,
+    };
   }
 
   static async renew(actor: BotActor, id: number): Promise<AdminBotDetail> {
@@ -648,7 +690,10 @@ export class BotService {
         botId: id,
         ...(bot.userId ? { userId: bot.userId } : {}),
       });
-      return { bot: AdminUtils.serializeBot(updated), queued: false };
+      return {
+        bot: AdminUtils.serializeBot(this.withTools(updated, bot)),
+        queued: false,
+      };
     }
 
     const updated = await prisma.bot.update({
@@ -680,7 +725,10 @@ export class BotService {
       );
     }
 
-    return { bot: AdminUtils.serializeBot(updated), queued: true };
+    return {
+      bot: AdminUtils.serializeBot(this.withTools(updated, bot)),
+      queued: true,
+    };
   }
 
   static async restart(actor: BotActor, id: number): Promise<BotActionResult> {
@@ -721,7 +769,10 @@ export class BotService {
     });
     this.queueRestart(updated);
 
-    return { bot: AdminUtils.serializeBot(updated), queued: true };
+    return {
+      bot: AdminUtils.serializeBot(this.withTools(updated, bot)),
+      queued: true,
+    };
   }
 
   static async listLogs(

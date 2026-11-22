@@ -3,11 +3,14 @@ import {
   getMe,
   getMyBilling,
   getMyBot,
+  getMyTool,
   getMyWallet,
   listMyBots,
   listMyLogs,
+  listMyTools,
 } from "@/services/me";
 import type { ListBotsParams, ListLogsParams } from "@/services/admin/types";
+import type { ListExtraToolsParams } from "@/services/extra-tools/types";
 import queryKeys from "@/services/query-keys";
 
 export function meQuery() {
@@ -58,5 +61,20 @@ export function useMyLogs(
     queryKey: queryKeys.meLogs(params),
     queryFn: () => listMyLogs(params),
     refetchInterval: options.refetchInterval,
+  });
+}
+
+export function useMyTools(params: ListExtraToolsParams = {}) {
+  return useQuery({
+    queryKey: queryKeys.meTools(params),
+    queryFn: () => listMyTools(params),
+  });
+}
+
+export function useMyTool(id: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.meTool(id),
+    queryFn: () => getMyTool(id),
+    enabled: enabled && Boolean(id),
   });
 }

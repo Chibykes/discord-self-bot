@@ -14,6 +14,13 @@ const routes = {
     botRenew: (id: number | string) => `/me/bots/${id}/renew`,
     logs: "/me/logs",
   },
+  meTools: {
+    tools: "/me/tools",
+    tool: (id: string) => `/me/tools/${id}`,
+    attachments: (id: string) => `/me/tools/${id}/attachments`,
+    attachment: (id: string, attachmentId: string) =>
+      `/me/tools/${id}/attachments/${attachmentId}`,
+  },
   admin: {
     overview: "/admin/overview",
     users: "/admin/users",
@@ -26,6 +33,16 @@ const routes = {
     botDisable: (id: number | string) => `/admin/bots/${id}/disable`,
     botEnable: (id: number | string) => `/admin/bots/${id}/enable`,
     logs: "/admin/logs",
+    tools: {
+      tools: "/admin/tools",
+      tool: (id: string) => `/admin/tools/${id}`,
+      attachments: (id: string) => `/admin/tools/${id}/attachments`,
+      attachment: (id: string, attachmentId: string) =>
+        `/admin/tools/${id}/attachments/${attachmentId}`,
+    },
+    settings: {
+      nonecap: "/admin/settings/nonecap",
+    },
     billing: {
       rates: "/admin/billing/rates",
       rate: (code: string) => `/admin/billing/rates/${code}`,

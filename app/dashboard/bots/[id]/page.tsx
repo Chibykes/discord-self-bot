@@ -9,6 +9,7 @@ import { ApiError } from "@/lib/api";
 import { toastBotAction } from "@/lib/bot-action-toast";
 import { formatCredits, toStoredCredits } from "@/lib/credits";
 import { BotControls, statusClass } from "@/components/admin/bot-controls";
+import { BotExtraToolIcons } from "@/lib/extra-tool-icons";
 import { TargetSpaceFields, targetSpaceFromIds } from "@/components/bots/target-space";
 import {
   TelegramFields,
@@ -291,6 +292,14 @@ export default function UserBotPage() {
               </dt>
               <dd className="mt-1 text-sm tracking-wider uppercase">
                 {bot.joinMessageTemplate}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
+                Extra tools
+              </dt>
+              <dd className="mt-1">
+                <BotExtraToolIcons tools={bot.extraTools} size={18} />
               </dd>
             </div>
             <div>

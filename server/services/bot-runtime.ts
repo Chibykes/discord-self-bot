@@ -1,7 +1,7 @@
 import "server-only";
 
 import { TokenCrypto } from "@/server/lib/token-crypto";
-import { BotStatus, LogLevel } from "@/generated/prisma/enums";
+import { BotStatus, ExtraToolKind, LogLevel } from "@/generated/prisma/enums";
 import Discord from "@/server/lib/discord";
 import prisma from "@/server/lib/prisma";
 import type { Config } from "@/server/types";
@@ -41,8 +41,22 @@ function withOpenedSecrets(bot: LiveBot): LiveBot {
   };
 }
 
-function toConfig(bot: LiveBot): Config {
+async function friendWelcomeMessageForBot(botId: number) {
+  const attachment = await prisma.extraToolAttachment.findFirst({
+    where: {
+      botId,
+      enabled: true,
+      extraTool: { enabled: true, kind: ExtraToolKind.friend_welcome },
+    },
+    select: { message: true },
+  });
+  const message = attachment?.message?.trim() ?? "";
+  return message || null;
+}
+
+async function toConfig(bot: LiveBot): Promise<Config> {
   const opened = withOpenedSecrets(bot);
+  const friendWelcomeMessage = await friendWelcomeMessageForBot(opened.id);
   return {
     ID: opened.id,
     OWNER: opened.owner,
@@ -56,6 +70,7 @@ function toConfig(bot: LiveBot): Config {
     JOIN_MESSAGE_TEMPLATE:
       opened.joinMessageTemplate === "legacy" ? "legacy" : "standard",
     EXPIRES_AT: opened.expiresAt?.toISOString() ?? null,
+    FRIEND_WELCOME_MESSAGE: friendWelcomeMessage,
   };
 }
 
@@ -143,7 +158,7 @@ export class BotRuntime {
       await existing.destroy().catch(() => undefined);
     }
 
-    const client = new Discord(toConfig(bot), {
+    const client = new Discord(await toConfig(bot), {
       onDisconnect: (reason) => {
         void this.markDropped(bot.id, reason);
       },

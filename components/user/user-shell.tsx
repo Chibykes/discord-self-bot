@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SignOutButton, UserButton } from "@clerk/nextjs";
-import { Category, Cpu, DocumentText, HambergerMenu, Logout, Profile } from "iconsax-react";
+import { Category, Cpu, DocumentText, HambergerMenu, Logout, Profile, Setting2 } from "iconsax-react";
 import { useState } from "react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import { useMe, useMyWallet } from "@/services/me/queries";
 const navItems = [
   { href: "/dashboard", label: "Overview", icon: Category },
   { href: "/dashboard/bots", label: "Bots", icon: Cpu },
+  { href: "/dashboard/tools", label: "Extra Tools", icon: Setting2 },
   { href: "/dashboard/logs", label: "Logs", icon: DocumentText },
   { href: "/dashboard/account", label: "Account", icon: Profile },
 ] as const;

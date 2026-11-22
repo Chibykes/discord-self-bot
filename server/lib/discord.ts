@@ -1,13 +1,21 @@
 import "server-only";
 
-import { Client, GuildMember, TextChannel } from "discord.js-selfbot-v13";
+import {
+  Client,
+  Constants,
+  GuildMember,
+  TextChannel,
+} from "discord.js-selfbot-v13";
 import type { ChannelTypes } from "discord.js-selfbot-v13/typings/enums.js";
 import type { Config } from "@/server/types";
 import { GeneralUtils } from "@/server/utils";
 import { AppLogger, type Logger } from "@/server/utils/logger";
 import Telegram from "@/server/lib/telegram";
+import { solveDiscordCaptcha } from "@/server/lib/nonecap-captcha";
 
 import { RateLimit } from "@/server/utils/rate-limit";
+
+const FRIEND = Constants.RelationshipTypes.FRIEND;
 
 export type DiscordIdentity = {
   userId: string;
@@ -34,7 +42,10 @@ export default class Discord {
   private stopping = false;
 
   constructor(config: Config, hooks: DiscordHooks = {}) {
-    this.client = new Client({});
+    this.client = new Client({
+      captchaRetryLimit: 3,
+      captchaSolver: solveDiscordCaptcha,
+    });
     this.config = config;
     this.hooks = hooks;
     this.log = AppLogger.child(config.OWNER, config.ID);
@@ -97,6 +108,11 @@ export default class Discord {
     this.record("info", "Registering Discord event handlers");
     this.client.once("ready", this.handleOnReady);
     this.client.on("guildMemberAdd", this.handleOnGuildMemberAdd);
+    if (this.config.FRIEND_WELCOME_MESSAGE?.trim()) {
+      this.client.on("relationshipAdd", this.handleOnRelationshipAdd);
+      this.client.on("relationshipUpdate", this.handleOnRelationshipUpdate);
+      this.record("info", "Friend welcome handler registered");
+    }
     this.client.on("error", (error) => {
       this.record("error", "Discord client error", { error });
     });
@@ -404,6 +420,135 @@ export default class Discord {
     } catch (error) {
       this.record("error", "Failed to handle guild member add", { error });
       throw new Error(`Failed to handle guild member add: ${error}`);
+    }
+  };
+
+  private friendWelcomeText() {
+    return this.config.FRIEND_WELCOME_MESSAGE?.trim() || "";
+  }
+
+  private isFriendType(type: unknown) {
+    return type === FRIEND || type === "FRIEND";
+  }
+
+  private isCaptchaError(error: unknown) {
+    if (!error || typeof error !== "object") return false;
+    const message =
+      error instanceof Error ? error.message : String(error ?? "");
+    return (
+      message.includes("CAPTCHA_SOLVER_NOT_IMPLEMENTED") ||
+      message.includes("CAPTCHA_SOLVER_NOT_CONFIGURED") ||
+      message.toLowerCase().includes("captcha")
+    );
+  }
+
+  private isDiscordServerError(error: unknown) {
+    if (!error || typeof error !== "object") return false;
+    if (this.isCaptchaError(error)) return false;
+    const code = "code" in error ? Number(error.code) : NaN;
+    const status = "status" in error ? Number(error.status) : NaN;
+    const httpStatus =
+      "httpStatus" in error ? Number(error.httpStatus) : NaN;
+    return code === 500 || status === 500 || httpStatus === 500;
+  }
+
+  private sleep(ms: number) {
+    return new Promise<void>((resolve) => setTimeout(resolve, ms));
+  }
+
+  private async sendFriendWelcome(userId: string) {
+    const message = this.friendWelcomeText();
+    if (!message) return;
+
+    // Window covers initial 15–45s delay plus 500 retries.
+    if (
+      !RateLimit.allow(`friend-welcome:${this.config.ID}:${userId}`, 1, 180_000)
+    ) {
+      this.record("warn", "Friend welcome rate limited", { userId });
+      return;
+    }
+
+    if (
+      this.config.EXPIRES_AT &&
+      GeneralUtils.isConfigurationExpired(this.config.EXPIRES_AT)
+    ) {
+      this.record("warn", "Subscription expired; skipping friend welcome", {
+        userId,
+        expiresAt: this.config.EXPIRES_AT,
+      });
+      return;
+    }
+
+    const user = await this.client.users.fetch(userId);
+    const delayMs = 15_000 + Math.floor(Math.random() * 30_001);
+    this.record("info", "Friend welcome DM scheduled", {
+      userId,
+      username: user.username,
+      delayMs,
+    });
+    await this.sleep(delayMs);
+
+    const maxAttempts = 3;
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        await user.send(message);
+        this.record("info", "Friend welcome DM sent", {
+          userId,
+          username: user.username,
+          attempt,
+        });
+        return;
+      } catch (error) {
+        lastError = error;
+        const retryable =
+          this.isDiscordServerError(error) && attempt < maxAttempts;
+        if (!retryable) break;
+
+        const backoffMs = 5_000 * attempt;
+        this.record("warn", "Friend welcome DM failed; retrying", {
+          userId,
+          username: user.username,
+          attempt,
+          backoffMs,
+          error,
+        });
+        await this.sleep(backoffMs);
+      }
+    }
+
+    throw lastError;
+  }
+
+  handleOnRelationshipAdd = async (userId: string) => {
+    try {
+      if (!this.friendWelcomeText()) return;
+      const type = this.client.relationships.cache.get(userId);
+      if (!this.isFriendType(type)) return;
+      await this.sendFriendWelcome(userId);
+    } catch (error) {
+      this.record("error", "Failed to handle relationship add", {
+        error,
+        userId,
+      });
+    }
+  };
+
+  handleOnRelationshipUpdate = async (
+    userId: string,
+    oldData: { type: unknown },
+    newData: { type: unknown }
+  ) => {
+    try {
+      if (!this.friendWelcomeText()) return;
+      if (this.isFriendType(oldData?.type)) return;
+      if (!this.isFriendType(newData?.type)) return;
+      await this.sendFriendWelcome(userId);
+    } catch (error) {
+      this.record("error", "Failed to handle relationship update", {
+        error,
+        userId,
+      });
     }
   };
 }
