@@ -30,6 +30,7 @@ export type AdminBot = {
   notes: string | null;
   createdAt: string;
   extraTools: BotExtraToolRef[];
+  ownerIsSystem?: boolean;
 };
 
 export type AdminBotDetail = AdminBot & {

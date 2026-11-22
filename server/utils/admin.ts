@@ -73,6 +73,7 @@ export class AdminUtils {
       notes: bot.notes,
       createdAt: bot.createdAt.toISOString(),
       extraTools: serializeExtraTools(bot),
+      ownerIsSystem: Boolean(bot.user?.isSystem),
     };
   }
 

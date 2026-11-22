@@ -173,6 +173,7 @@ export type BotRecord = {
     enabled: boolean;
     extraTool: { kind: string; enabled: boolean };
   }>;
+  user?: { isSystem?: boolean } | null;
 };
 
 export type LogRecord = {

@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   // 1 vCPU / 1GB VPS: standalone runtime, single webpack worker, lower peak RAM.
   output: "standalone",
   productionBrowserSourceMaps: false,
+  allowedDevOrigins: ['127.0.0.1'],
   typescript: {
     ignoreBuildErrors: skipTypecheck,
   },
