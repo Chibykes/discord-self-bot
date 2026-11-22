@@ -3,14 +3,12 @@ import {
   getMe,
   getMyBilling,
   getMyBot,
-  getMyTool,
   getMyWallet,
+  listMyBotActions,
   listMyBots,
   listMyLogs,
-  listMyTools,
 } from "@/services/me";
 import type { ListBotsParams, ListLogsParams } from "@/services/admin/types";
-import type { ListExtraToolsParams } from "@/services/extra-tools/types";
 import queryKeys from "@/services/query-keys";
 
 export function meQuery() {
@@ -64,17 +62,10 @@ export function useMyLogs(
   });
 }
 
-export function useMyTools(params: ListExtraToolsParams = {}) {
+export function useMyBotActions(botId: number, enabled = true) {
   return useQuery({
-    queryKey: queryKeys.meTools(params),
-    queryFn: () => listMyTools(params),
-  });
-}
-
-export function useMyTool(id: string, enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.meTool(id),
-    queryFn: () => getMyTool(id),
-    enabled: enabled && Boolean(id),
+    queryKey: queryKeys.meBotActions(botId),
+    queryFn: () => listMyBotActions(botId),
+    enabled: enabled && Number.isInteger(botId),
   });
 }

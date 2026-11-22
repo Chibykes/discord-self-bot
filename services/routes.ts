@@ -13,13 +13,9 @@ const routes = {
     botRestart: (id: number | string) => `/me/bots/${id}/restart`,
     botRenew: (id: number | string) => `/me/bots/${id}/renew`,
     logs: "/me/logs",
-  },
-  meTools: {
-    tools: "/me/tools",
-    tool: (id: string) => `/me/tools/${id}`,
-    attachments: (id: string) => `/me/tools/${id}/attachments`,
-    attachment: (id: string, attachmentId: string) =>
-      `/me/tools/${id}/attachments/${attachmentId}`,
+    actions: (id: number | string) => `/me/bots/${id}/actions`,
+    action: (id: number | string, kind: string) =>
+      `/me/bots/${id}/actions/${kind}`,
   },
   admin: {
     overview: "/admin/overview",
@@ -33,13 +29,9 @@ const routes = {
     botDisable: (id: number | string) => `/admin/bots/${id}/disable`,
     botEnable: (id: number | string) => `/admin/bots/${id}/enable`,
     logs: "/admin/logs",
-    tools: {
-      tools: "/admin/tools",
-      tool: (id: string) => `/admin/tools/${id}`,
-      attachments: (id: string) => `/admin/tools/${id}/attachments`,
-      attachment: (id: string, attachmentId: string) =>
-        `/admin/tools/${id}/attachments/${attachmentId}`,
-    },
+    botActions: (id: number | string) => `/admin/bots/${id}/actions`,
+    botAction: (id: number | string, kind: string) =>
+      `/admin/bots/${id}/actions/${kind}`,
     settings: {
       nonecap: "/admin/settings/nonecap",
     },

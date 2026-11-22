@@ -1,9 +1,10 @@
 import "server-only";
 
 import { TokenCrypto } from "@/server/lib/token-crypto";
-import { BotStatus, ExtraToolKind, LogLevel } from "@/generated/prisma/enums";
+import { ActionKind, BotStatus, LogLevel } from "@/generated/prisma/enums";
 import Discord from "@/server/lib/discord";
 import prisma from "@/server/lib/prisma";
+import { softFriendConfig } from "@/server/lib/actions/parse";
 import type { Config } from "@/server/types";
 import { AppLogger } from "@/server/utils/logger";
 
@@ -41,22 +42,23 @@ function withOpenedSecrets(bot: LiveBot): LiveBot {
   };
 }
 
-async function friendWelcomeMessageForBot(botId: number) {
-  const attachment = await prisma.extraToolAttachment.findFirst({
-    where: {
-      botId,
-      enabled: true,
-      extraTool: { enabled: true, kind: ExtraToolKind.friend_welcome },
-    },
-    select: { message: true },
-  });
-  const message = attachment?.message?.trim() ?? "";
-  return message || null;
-}
-
 async function toConfig(bot: LiveBot): Promise<Config> {
   const opened = withOpenedSecrets(bot);
-  const friendWelcomeMessage = await friendWelcomeMessageForBot(opened.id);
+  const actions = await prisma.botAction.findMany({
+    where: { botId: opened.id },
+  });
+
+  const joinAction = actions.find(
+    (action) => action.kind === ActionKind.join_notification,
+  );
+  const friendAction = actions.find(
+    (action) => action.kind === ActionKind.friend_welcome,
+  );
+
+  const friendWelcomeMessage = friendAction?.enabled
+    ? softFriendConfig(friendAction.config).message || null
+    : null;
+
   return {
     ID: opened.id,
     OWNER: opened.owner,
@@ -71,6 +73,10 @@ async function toConfig(bot: LiveBot): Promise<Config> {
       opened.joinMessageTemplate === "legacy" ? "legacy" : "standard",
     EXPIRES_AT: opened.expiresAt?.toISOString() ?? null,
     FRIEND_WELCOME_MESSAGE: friendWelcomeMessage,
+    ENABLED_ACTIONS: {
+      join_notification: Boolean(joinAction?.enabled),
+      friend_welcome: Boolean(friendAction?.enabled),
+    },
   };
 }
 

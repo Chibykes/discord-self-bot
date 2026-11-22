@@ -169,10 +169,7 @@ export type BotRecord = {
   notes: string | null;
   createdAt: Date;
   isActive: boolean;
-  extraToolAttachments?: Array<{
-    enabled: boolean;
-    extraTool: { kind: string; enabled: boolean };
-  }>;
+  actions?: Array<{ kind: string; enabled: boolean }>;
   user?: { isSystem?: boolean } | null;
 };
 

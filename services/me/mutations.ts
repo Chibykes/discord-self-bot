@@ -3,27 +3,18 @@ import { scheduleBotStatusRefresh } from "@/lib/bot-action-toast";
 import {
   createMyBot,
   createMyDeposit,
-  createMyTool,
-  createMyToolAttachment,
-  deleteMyToolAttachment,
   pauseMyBot,
   renewMyBot,
   restartMyBot,
   startMyBot,
   stopMyBot,
   updateMyBot,
-  updateMyTool,
-  updateMyToolAttachment,
+  upsertMyBotAction,
   verifyMyDeposit,
   type UserBotAction,
 } from "@/services/me";
 import type { CreateBotRequest, UpdateBotRequest } from "@/services/admin/types";
-import type {
-  CreateAttachmentRequest,
-  CreateExtraToolRequest,
-  UpdateAttachmentRequest,
-  UpdateExtraToolRequest,
-} from "@/services/extra-tools/types";
+import type { ActionKind, UpsertBotActionRequest } from "@/services/actions/types";
 
 function useMeInvalidator() {
   const queryClient = useQueryClient();
@@ -97,67 +88,15 @@ export function useSetMyBotStatus() {
   });
 }
 
-export function useCreateMyTool() {
-  const invalidate = useMeInvalidator();
-  return useMutation({
-    mutationFn: (input: CreateExtraToolRequest) => createMyTool(input),
-    onSettled: invalidate,
-  });
-}
-
-export function useUpdateMyTool() {
-  const invalidate = useMeInvalidator();
-  return useMutation({
-    mutationFn: ({ id, ...input }: UpdateExtraToolRequest & { id: string }) =>
-      updateMyTool(id, input),
-    onSettled: (data) => {
-      if (data?.queuedBotIds?.length) scheduleBotStatusRefresh(invalidate);
-      else invalidate();
-    },
-  });
-}
-
-export function useCreateMyToolAttachment() {
+export function useUpsertMyBotAction() {
   const invalidate = useMeInvalidator();
   return useMutation({
     mutationFn: ({
-      toolId,
+      botId,
+      kind,
       ...input
-    }: CreateAttachmentRequest & { toolId: string }) =>
-      createMyToolAttachment(toolId, input),
-    onSettled: (data) => {
-      if (data?.queued) scheduleBotStatusRefresh(invalidate);
-      else invalidate();
-    },
-  });
-}
-
-export function useUpdateMyToolAttachment() {
-  const invalidate = useMeInvalidator();
-  return useMutation({
-    mutationFn: ({
-      toolId,
-      attachmentId,
-      ...input
-    }: UpdateAttachmentRequest & { toolId: string; attachmentId: string }) =>
-      updateMyToolAttachment(toolId, attachmentId, input),
-    onSettled: (data) => {
-      if (data?.queued) scheduleBotStatusRefresh(invalidate);
-      else invalidate();
-    },
-  });
-}
-
-export function useDeleteMyToolAttachment() {
-  const invalidate = useMeInvalidator();
-  return useMutation({
-    mutationFn: ({
-      toolId,
-      attachmentId,
-    }: {
-      toolId: string;
-      attachmentId: string;
-    }) => deleteMyToolAttachment(toolId, attachmentId),
+    }: UpsertBotActionRequest & { botId: number; kind: ActionKind }) =>
+      upsertMyBotAction(botId, kind, input),
     onSettled: (data) => {
       if (data?.queued) scheduleBotStatusRefresh(invalidate);
       else invalidate();

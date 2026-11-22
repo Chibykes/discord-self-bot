@@ -4,13 +4,10 @@ import {
   adjustUserBalance,
   createBot,
   createDepositMethod,
-  createTool,
-  createToolAttachment,
   createUser,
   deleteBillingRate,
   deleteBot,
   deleteDepositMethod,
-  deleteToolAttachment,
   disableBot,
   enableBot,
   restartBot,
@@ -21,10 +18,9 @@ import {
   updateBotPrice,
   updateDepositMethod,
   updateNonecapSetting,
-  updateTool,
-  updateToolAttachment,
   updateUser,
   upsertBillingRate,
+  upsertBotAction,
 } from "@/services/admin";
 import queryKeys from "@/services/query-keys";
 import type {
@@ -34,12 +30,7 @@ import type {
   UpdateBotRequest,
   UpdateUserRequest,
 } from "@/services/admin/types";
-import type {
-  CreateAttachmentRequest,
-  CreateExtraToolRequest,
-  UpdateAttachmentRequest,
-  UpdateExtraToolRequest,
-} from "@/services/extra-tools/types";
+import type { ActionKind, UpsertBotActionRequest } from "@/services/actions/types";
 
 function useAdminInvalidator() {
   const queryClient = useQueryClient();
@@ -203,67 +194,15 @@ export function useAdjustUserBalance() {
   });
 }
 
-export function useCreateTool() {
-  const invalidate = useAdminInvalidator();
-  return useMutation({
-    mutationFn: (input: CreateExtraToolRequest) => createTool(input),
-    onSettled: invalidate,
-  });
-}
-
-export function useUpdateTool() {
-  const invalidate = useAdminInvalidator();
-  return useMutation({
-    mutationFn: ({ id, ...input }: UpdateExtraToolRequest & { id: string }) =>
-      updateTool(id, input),
-    onSettled: (data) => {
-      if (data?.queuedBotIds?.length) scheduleBotStatusRefresh(invalidate);
-      else invalidate();
-    },
-  });
-}
-
-export function useCreateToolAttachment() {
+export function useUpsertBotAction() {
   const invalidate = useAdminInvalidator();
   return useMutation({
     mutationFn: ({
-      toolId,
+      botId,
+      kind,
       ...input
-    }: CreateAttachmentRequest & { toolId: string }) =>
-      createToolAttachment(toolId, input),
-    onSettled: (data) => {
-      if (data?.queued) scheduleBotStatusRefresh(invalidate);
-      else invalidate();
-    },
-  });
-}
-
-export function useUpdateToolAttachment() {
-  const invalidate = useAdminInvalidator();
-  return useMutation({
-    mutationFn: ({
-      toolId,
-      attachmentId,
-      ...input
-    }: UpdateAttachmentRequest & { toolId: string; attachmentId: string }) =>
-      updateToolAttachment(toolId, attachmentId, input),
-    onSettled: (data) => {
-      if (data?.queued) scheduleBotStatusRefresh(invalidate);
-      else invalidate();
-    },
-  });
-}
-
-export function useDeleteToolAttachment() {
-  const invalidate = useAdminInvalidator();
-  return useMutation({
-    mutationFn: ({
-      toolId,
-      attachmentId,
-    }: {
-      toolId: string;
-      attachmentId: string;
-    }) => deleteToolAttachment(toolId, attachmentId),
+    }: UpsertBotActionRequest & { botId: number; kind: ActionKind }) =>
+      upsertBotAction(botId, kind, input),
     onSettled: (data) => {
       if (data?.queued) scheduleBotStatusRefresh(invalidate);
       else invalidate();

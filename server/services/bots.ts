@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  ActionKind,
   BotStatus,
   JoinMessageTemplate,
   LogLevel,
@@ -25,7 +26,7 @@ import {
   type UpdateBotInput,
   type WriteLogInput,
 } from "@/server/types";
-import { AdminUtils, botExtraToolsInclude } from "@/server/utils/admin";
+import { AdminUtils, botActionsInclude } from "@/server/utils/admin";
 import { AppLogger } from "@/server/utils/logger";
 
 export type BotActor = { role: "admin" } | { role: "user"; userId: string };
@@ -164,8 +165,8 @@ export class BotService {
   }
 
   /**
-   * If bot is running, queue a reconnect so runtime reloads config
-   * (e.g. Extra Tools attachments). Returns true when a reload was queued.
+   * If bot is running, queue a reconnect so runtime reloads actions/config.
+   * Returns true when a reload was queued.
    */
   static async reloadRuntimeIfRunning(botId: number): Promise<boolean> {
     if (!Number.isInteger(botId)) return false;
@@ -220,14 +221,14 @@ export class BotService {
     return actor.role === "user" ? { userId: actor.userId } : {};
   }
 
-  /** Keep attached tools on mutation responses (update() rows omit includes). */
-  private static withTools<T extends object>(
+  /** Keep attached actions on mutation responses (update() rows omit includes). */
+  private static withActions<T extends object>(
     bot: T,
-    source: { extraToolAttachments?: BotRecord["extraToolAttachments"] },
+    source: { actions?: BotRecord["actions"] },
   ) {
     return {
       ...bot,
-      extraToolAttachments: source.extraToolAttachments,
+      actions: source.actions,
     };
   }
 
@@ -237,7 +238,7 @@ export class BotService {
     }
     const bot = await prisma.bot.findFirst({
       where: { id, ...this.owned(actor) },
-      include: { user: true, ...botExtraToolsInclude },
+      include: { user: true, ...botActionsInclude },
     });
     if (!bot) throw new AdminServiceError(404, "Bot not found");
     return bot;
@@ -286,7 +287,7 @@ export class BotService {
       orderBy: { createdAt: "desc" },
       take: query.limit ?? 50,
       include: {
-        ...botExtraToolsInclude,
+        ...botActionsInclude,
         user: { select: { isSystem: true } },
       },
     });
@@ -306,15 +307,9 @@ export class BotService {
     const userId =
       actor.role === "user" ? actor.userId : input.userId?.trim() ?? "";
     const discordToken = input.discordToken.trim();
-    const discordChannelId = input.channelId?.trim() ?? "";
-    const guildId = input.guildId?.trim() ?? "";
-    const method = input.notificationMethod?.trim() ?? "";
 
     if (!discordToken) {
       throw new AdminServiceError(400, "discordToken is required");
-    }
-    if (!method || !(method in NotificationMethod)) {
-      throw new AdminServiceError(400, "notificationMethod is required");
     }
 
     const user = userId
@@ -351,26 +346,9 @@ export class BotService {
       }
     }
 
-    const telegramBotToken = input.telegramBotToken?.trim() ?? "";
-    const telegramChatId = input.telegramChatId?.trim() ?? "";
-    if (
-      method === NotificationMethod.telegram &&
-      (!telegramBotToken || !telegramChatId)
-    ) {
-      throw new AdminServiceError(
-        400,
-        "telegramBotToken and telegramChatId are required"
-      );
-    }
-
     const autoRenew =
       typeof input.autoRenew === "boolean" ? input.autoRenew : true;
     const notes = this.notes(input.notes);
-    const joinMessageTemplate =
-      input.joinMessageTemplate?.trim() || JoinMessageTemplate.standard;
-    if (!(joinMessageTemplate in JoinMessageTemplate)) {
-      throw new AdminServiceError(400, "joinMessageTemplate is invalid");
-    }
 
     const bot = await prisma.$transaction(async (tx) => {
       const created = await tx.bot.create({
@@ -378,19 +356,14 @@ export class BotService {
           owner: user.name,
           userId: user.id,
           discordToken: TokenCrypto.seal(discordToken),
-          preferredNotificationMethod: method as NotificationMethod,
-          joinMessageTemplate: joinMessageTemplate as JoinMessageTemplate,
+          // Join-notify defaults live on Bot; configure via Actions panel.
+          preferredNotificationMethod: NotificationMethod.discord,
+          joinMessageTemplate: JoinMessageTemplate.standard,
           status: BotStatus.stopped,
           isActive: false,
           expiresAt,
           autoRenew,
           ...(notes ? { notes } : {}),
-          ...(discordChannelId ? { discordChannelId } : {}),
-          ...(guildId ? { guildId } : {}),
-          ...(telegramBotToken
-            ? { telegramBotToken: TokenCrypto.seal(telegramBotToken) }
-            : {}),
-          ...(telegramChatId ? { telegramChatId } : {}),
         },
       });
 
@@ -411,20 +384,14 @@ export class BotService {
       userId: user.id,
     });
 
-    const queuedBot = await prisma.bot.update({
-      where: { id: bot.id },
-      data: { status: BotStatus.queued, isActive: false },
-    });
-
-    await this.writeLog({
-      level: LogLevel.info,
-      message: `Bot #${bot.id} start queued`,
-      botId: bot.id,
-      userId: user.id,
-    });
-    this.queueConnect(queuedBot);
-
-    return { bot: AdminUtils.serializeBot(queuedBot), queued: true };
+    // No auto-start — enable actions on the bot, then Start.
+    return {
+      bot: AdminUtils.serializeBot({
+        ...bot,
+        actions: [],
+      }),
+      queued: false,
+    };
   }
 
   static async update(
@@ -535,6 +502,13 @@ export class BotService {
       input.telegramBotToken !== undefined ||
       input.telegramChatId !== undefined;
 
+    const sealedTelegramBotToken =
+      input.telegramBotToken !== undefined
+        ? telegramBotToken
+          ? TokenCrypto.seal(telegramBotToken)
+          : null
+        : existing.telegramBotToken;
+
     const bot = await prisma.bot.update({
       where: { id },
       data: {
@@ -554,11 +528,7 @@ export class BotService {
         ...(notes !== undefined ? { notes } : {}),
         ...(discordToken ? { discordToken: TokenCrypto.seal(discordToken) } : {}),
         ...(input.telegramBotToken !== undefined
-          ? {
-              telegramBotToken: telegramBotToken
-                ? TokenCrypto.seal(telegramBotToken)
-                : null,
-            }
+          ? { telegramBotToken: sealedTelegramBotToken }
           : {}),
         ...(input.telegramChatId !== undefined
           ? { telegramChatId: telegramChatId || null }
@@ -571,6 +541,26 @@ export class BotService {
       message: `Bot #${id} updated`,
       botId: id,
       ...(userId ? { userId } : {}),
+    });
+
+    // Keep the join_notification BotAction config in sync with the Bot columns.
+    const joinConfig = {
+      preferredNotificationMethod: method,
+      guildId: guildId || null,
+      discordChannelId: discordChannelId || null,
+      telegramBotToken: sealedTelegramBotToken,
+      telegramChatId: telegramChatId || null,
+      joinMessageTemplate,
+    };
+    await prisma.botAction.upsert({
+      where: { botId_kind: { botId: id, kind: ActionKind.join_notification } },
+      create: {
+        botId: id,
+        kind: ActionKind.join_notification,
+        enabled: true,
+        config: joinConfig,
+      },
+      update: { config: joinConfig },
     });
 
     if (existing.status === BotStatus.running && configChanged) {
@@ -586,13 +576,13 @@ export class BotService {
       });
       this.queueRestart(queuedBot);
       return {
-        bot: AdminUtils.serializeBotDetail(this.withTools(queuedBot, existing)),
+        bot: AdminUtils.serializeBotDetail(this.withActions(queuedBot, existing)),
         queued: true,
       };
     }
 
     return {
-      bot: AdminUtils.serializeBotDetail(this.withTools(bot, existing)),
+      bot: AdminUtils.serializeBotDetail(this.withActions(bot, existing)),
       queued: false,
     };
   }
@@ -694,7 +684,7 @@ export class BotService {
         ...(bot.userId ? { userId: bot.userId } : {}),
       });
       return {
-        bot: AdminUtils.serializeBot(this.withTools(updated, bot)),
+        bot: AdminUtils.serializeBot(this.withActions(updated, bot)),
         queued: false,
       };
     }
@@ -729,7 +719,7 @@ export class BotService {
     }
 
     return {
-      bot: AdminUtils.serializeBot(this.withTools(updated, bot)),
+      bot: AdminUtils.serializeBot(this.withActions(updated, bot)),
       queued: true,
     };
   }
@@ -773,7 +763,7 @@ export class BotService {
     this.queueRestart(updated);
 
     return {
-      bot: AdminUtils.serializeBot(this.withTools(updated, bot)),
+      bot: AdminUtils.serializeBot(this.withActions(updated, bot)),
       queued: true,
     };
   }

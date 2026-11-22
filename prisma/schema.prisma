@@ -49,7 +49,8 @@ enum DepositProvider {
   paystack
 }
 
-enum ExtraToolKind {
+enum ActionKind {
+  join_notification
   friend_welcome
 }
 
@@ -67,7 +68,6 @@ model User {
   logs          ActivityLog[]
   walletLedger  WalletLedger[]
   deposits      Deposit[]
-  extraTools    ExtraTool[]
 
   @@map("users")
 }
@@ -96,7 +96,7 @@ model Bot {
   updatedAt                   DateTime            @updatedAt @map("updated_at")
   logs                        ActivityLog[]
   walletLedger                WalletLedger[]
-  extraToolAttachments        ExtraToolAttachment[]
+  actions                     BotAction[]
 
   @@index([owner])
   @@index([userId])
@@ -209,34 +209,18 @@ model AppSetting {
   @@map("app_settings")
 }
 
-model ExtraTool {
-  id          String                 @id @default(cuid())
-  userId      String                 @map("user_id")
-  user        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  kind        ExtraToolKind
-  enabled     Boolean                @default(true)
-  createdAt   DateTime               @default(now()) @map("created_at")
-  updatedAt   DateTime               @updatedAt @map("updated_at")
-  attachments ExtraToolAttachment[]
+model BotAction {
+  id        String     @id @default(cuid())
+  botId     Int        @map("bot_id")
+  bot       Bot        @relation(fields: [botId], references: [id], onDelete: Cascade)
+  kind      ActionKind
+  enabled   Boolean    @default(false)
+  config    Json       @default("{}")
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
 
-  @@unique([userId, kind])
-  @@index([userId])
-  @@index([kind])
-  @@map("extra_tools")
-}
-
-model ExtraToolAttachment {
-  id          String    @id @default(cuid())
-  extraToolId String    @map("extra_tool_id")
-  extraTool   ExtraTool @relation(fields: [extraToolId], references: [id], onDelete: Cascade)
-  botId       Int       @map("bot_id")
-  bot         Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
-  message     String
-  enabled     Boolean   @default(true)
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
-
-  @@unique([extraToolId, botId])
+  @@unique([botId, kind])
   @@index([botId])
-  @@map("extra_tool_attachments")
+  @@index([kind])
+  @@map("bot_actions")
 }

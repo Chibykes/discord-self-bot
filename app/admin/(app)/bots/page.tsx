@@ -9,13 +9,6 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -26,19 +19,8 @@ import {
 } from "@/components/ui/sheet";
 import { Hashtag, People } from "iconsax-react";
 import { BotControls, statusClass } from "@/components/admin/bot-controls";
-import { BotExtraToolIcons } from "@/lib/extra-tool-icons";
-import { TargetSpaceFields, type TargetSpace } from "@/components/bots/target-space";
-import {
-  TelegramFields,
-  telegramMissing,
-  telegramPayload,
-} from "@/components/bots/telegram-fields";
+import { BotActionIcons } from "@/lib/action-icons";
 import { BotNotesLine, NotesField, notesPayload } from "@/components/bots/notes-field";
-import {
-  JoinMessageTemplateField,
-  joinMessageTemplatePayload,
-  type JoinMessageTemplate,
-} from "@/components/bots/join-message-template-field";
 import { useCreateBot, useSetBotStatus } from "@/services/admin/mutations";
 import { useAdminBots } from "@/services/admin/queries";
 import type { BotStatusAction } from "@/services/admin/types";
@@ -60,16 +42,8 @@ export default function AdminBotsPage() {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [ownerId, setOwnerId] = useState("system");
-  const [space, setSpace] = useState<TargetSpace>("create");
-  const [guildId, setGuildId] = useState("");
-  const [channelId, setChannelId] = useState("");
   const [discordToken, setDiscordToken] = useState("");
-  const [notificationMethod, setNotificationMethod] = useState("discord");
-  const [telegramBotToken, setTelegramBotToken] = useState("");
-  const [telegramChatId, setTelegramChatId] = useState("");
   const [notes, setNotes] = useState("");
-  const [joinMessageTemplate, setJoinMessageTemplate] =
-    useState<JoinMessageTemplate>("standard");
   const [expiresAt, setExpiresAt] = useState("");
 
   const botsQuery = useAdminBots({ q: query.trim() || undefined });
@@ -90,21 +64,8 @@ export default function AdminBotsPage() {
   }
 
   function submitBot() {
-    if (!discordToken.trim() || !notificationMethod || !expiresAt) {
-      toast.error("Discord token, notify method, and expiry are required");
-      return;
-    }
-    if (space === "server" && !guildId.trim()) {
-      toast.error("Guild id is required");
-      return;
-    }
-    if (space === "channel" && !channelId.trim()) {
-      toast.error("Channel id is required");
-      return;
-    }
-
-    if (telegramMissing(notificationMethod, telegramBotToken, telegramChatId)) {
-      toast.error("Telegram bot token and chat id are required");
+    if (!discordToken.trim() || !expiresAt) {
+      toast.error("Discord token and expiry are required");
       return;
     }
 
@@ -118,34 +79,17 @@ export default function AdminBotsPage() {
       {
         ...(ownerId && ownerId !== "system" ? { userId: ownerId } : {}),
         discordToken: discordToken.trim(),
-        notificationMethod,
         expiresAt: expiry.toISOString(),
-        ...(space === "channel"
-          ? { channelId: channelId.trim() }
-          : space === "server"
-            ? { guildId: guildId.trim() }
-            : {}),
-        ...telegramPayload(notificationMethod, telegramBotToken, telegramChatId),
         ...notesPayload(notes),
-        ...joinMessageTemplatePayload(joinMessageTemplate),
       },
       {
         onSuccess: (result) => {
-          setSpace("create");
-          setGuildId("");
-          setChannelId("");
           setDiscordToken("");
-          setNotificationMethod("discord");
-          setTelegramBotToken("");
-          setTelegramChatId("");
           setNotes("");
-          setJoinMessageTemplate("standard");
           setExpiresAt("");
           setOpen(false);
           toast.success(
-            result.queued
-              ? `Bot #${result.bot.id} created — Discord start runs in background`
-              : `Bot #${result.bot.id} created`,
+            `Bot #${result.bot.id} created — configure actions then Start`,
           );
         },
         onError: (error) => {
@@ -185,7 +129,8 @@ export default function AdminBotsPage() {
               <SheetHeader>
                 <SheetTitle className="font-display text-2xl">CREATE BOT</SheetTitle>
                 <SheetDescription>
-                  Owner is optional. Blank uses the system user.
+                  General settings only. Enable join notify / friend welcome on
+                  the bot Actions panel after create.
                 </SheetDescription>
               </SheetHeader>
               <div className="grid gap-4 px-4">
@@ -215,39 +160,6 @@ export default function AdminBotsPage() {
                     autoComplete="off"
                   />
                 </div>
-                <TargetSpaceFields
-                  space={space}
-                  onSpaceChange={setSpace}
-                  guildId={guildId}
-                  onGuildIdChange={setGuildId}
-                  channelId={channelId}
-                  onChannelIdChange={setChannelId}
-                />
-                <div className="space-y-2">
-                  <Label htmlFor="method" className="text-xs tracking-wider uppercase">
-                    Notify via
-                  </Label>
-                  <Select value={notificationMethod} onValueChange={setNotificationMethod}>
-                    <SelectTrigger id="method" className="w-full rounded-none">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="discord">Discord</SelectItem>
-                      <SelectItem value="telegram">Telegram</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <TelegramFields
-                  method={notificationMethod}
-                  token={telegramBotToken}
-                  onTokenChange={setTelegramBotToken}
-                  chatId={telegramChatId}
-                  onChatIdChange={setTelegramChatId}
-                />
-                <JoinMessageTemplateField
-                  value={joinMessageTemplate}
-                  onChange={setJoinMessageTemplate}
-                />
                 <div className="space-y-2">
                   <Label htmlFor="expiresAt" className="text-xs tracking-wider uppercase">
                     Expires
@@ -296,7 +208,7 @@ export default function AdminBotsPage() {
           <span>Owner</span>
           <span>Discord</span>
           <span>Guild / channel</span>
-          <span>Tools</span>
+          <span>Actions</span>
           <span>Status</span>
           <span className="text-right">Control</span>
         </div>
@@ -313,7 +225,7 @@ export default function AdminBotsPage() {
               </p>
               <BotNotesLine notes={bot.notes} className="mt-0.5" />
               <div className="mt-1 lg:hidden">
-                <BotExtraToolIcons tools={bot.extraTools} size={14} />
+                <BotActionIcons actions={bot.actions} size={14} />
               </div>
             </div>
             <div className="hidden lg:block">
@@ -331,7 +243,7 @@ export default function AdminBotsPage() {
               <span>{bot.guildId || bot.channelId || "—"}</span>
             </p>
             <div className="hidden lg:block">
-              <BotExtraToolIcons tools={bot.extraTools} size={16} />
+              <BotActionIcons actions={bot.actions} size={16} />
             </div>
             <p className={`text-xs tracking-wider uppercase ${statusClass(bot.status)}`}>
               {bot.status}
