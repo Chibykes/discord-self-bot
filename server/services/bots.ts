@@ -285,7 +285,10 @@ export class BotService {
       where,
       orderBy: { createdAt: "desc" },
       take: query.limit ?? 50,
-      include: botExtraToolsInclude,
+      include: {
+        ...botExtraToolsInclude,
+        user: { select: { isSystem: true } },
+      },
     });
     return bots.map((bot) => AdminUtils.serializeBot(bot));
   }

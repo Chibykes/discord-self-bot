@@ -32,6 +32,7 @@ export type ExtraTool = {
   updatedAt: string;
   ownerName: string | null;
   ownerEmail: string | null;
+  ownerIsSystem?: boolean;
   attachments: ExtraToolAttachment[];
 };
 

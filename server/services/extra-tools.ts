@@ -3,6 +3,7 @@ import "server-only";
 import { BotStatus, ExtraToolKind } from "@/generated/prisma/enums";
 import prisma from "@/server/lib/prisma";
 import { BotService, type BotActor } from "@/server/services/bots";
+import { SystemUser } from "@/server/services/system-user";
 import { AdminServiceError } from "@/server/types";
 
 const MESSAGE_MAX = 2000;
@@ -23,7 +24,7 @@ const toolInclude = {
     },
     orderBy: { createdAt: "asc" as const },
   },
-  user: { select: { id: true, name: true, email: true } },
+  user: { select: { id: true, name: true, email: true, isSystem: true } },
 } as const;
 
 export type ExtraToolRecord = {
@@ -35,6 +36,7 @@ export type ExtraToolRecord = {
   updatedAt: string;
   ownerName: string | null;
   ownerEmail: string | null;
+  ownerIsSystem: boolean;
   attachments: ExtraToolAttachmentRecord[];
 };
 
@@ -120,7 +122,12 @@ function serializeTool(
     enabled: boolean;
     createdAt: Date;
     updatedAt: Date;
-    user?: { id: string; name: string; email: string } | null;
+    user?: {
+      id: string;
+      name: string;
+      email: string;
+      isSystem?: boolean;
+    } | null;
     attachments: Parameters<typeof serializeAttachment>[0][];
   },
 ): ExtraToolRecord {
@@ -133,6 +140,7 @@ function serializeTool(
     updatedAt: row.updatedAt.toISOString(),
     ownerName: row.user?.name ?? null,
     ownerEmail: row.user?.email ?? null,
+    ownerIsSystem: Boolean(row.user?.isSystem),
     attachments: row.attachments.map(serializeAttachment),
   };
 }
@@ -179,6 +187,7 @@ export class ExtraToolService {
     return tool;
   }
 
+  /** Admin may pass real user id, or "system" / blank → System user. */
   private static async resolveOwnerId(
     actor: BotActor,
     inputUserId?: string,
@@ -189,12 +198,13 @@ export class ExtraToolService {
       }
       return actor.userId;
     }
-    const userId = inputUserId?.trim();
-    if (!userId) {
-      throw new AdminServiceError(400, "userId is required");
+    const raw = inputUserId?.trim() ?? "";
+    if (!raw || raw === "system") {
+      const system = await SystemUser.ensure();
+      return system.id;
     }
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user || user.isSystem) {
+    const user = await prisma.user.findUnique({ where: { id: raw } });
+    if (!user) {
       throw new AdminServiceError(404, "User not found");
     }
     return user.id;
@@ -207,10 +217,13 @@ export class ExtraToolService {
     const kindFilter = query.kind?.trim()
       ? parseKind(query.kind)
       : undefined;
-    const userFilter =
-      actor.role === "user"
-        ? actor.userId
-        : query.userId?.trim() || undefined;
+
+    let userFilter: string | undefined;
+    if (actor.role === "user") {
+      userFilter = actor.userId;
+    } else if (query.userId?.trim()) {
+      userFilter = await this.resolveOwnerId(actor, query.userId);
+    }
 
     const tools = await prisma.extraTool.findMany({
       where: {
