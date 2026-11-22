@@ -78,7 +78,11 @@ This is the session-dead event. The class marks itself disconnected and calls `o
 
 Replaced the bare Winston calls at the critical steps: handler registration, login, ready, channel create or reuse, member join, expiry skip, notification sent or failed, client error, and destroy. Each call still writes the file log, then calls `onActivity`. Metadata is flattened into the message. The token is stripped before that string leaves the class. The activity insert is not awaited. A database error on the log does not fail login or the member-join handler.
 
-Member-join and notification behavior is unchanged. Expiry still skips the join notice and sends the expired message. Those steps now land in `activity_logs` with that bot id, so the manager log shows them.
+## Per-bot actions
+
+Handlers are not always-on. `BotRuntime.toConfig` loads `BotAction` rows and sets `ENABLED_ACTIONS` plus `FRIEND_WELCOME_MESSAGE` when friend welcome is enabled. `Discord.initialize` registers `guildMemberAdd` only if `join_notification` is enabled, and relationship listeners only if `friend_welcome` is enabled with a message. Join notify still uses Bot columns (guild/channel/telegram/template) dual-written from the join action. Creating a bot seeds `join_notification` enabled but does **not** auto-start — owner must Start.
+
+Expiry still skips the join notice and sends the expired message. Those steps land in `activity_logs` with that bot id.
 
 ## `instrumentation.ts`
 

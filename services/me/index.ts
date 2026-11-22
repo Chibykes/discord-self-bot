@@ -15,14 +15,10 @@ import type {
   WalletResponse,
 } from "@/services/admin/types";
 import type {
-  CreateAttachmentRequest,
-  CreateExtraToolRequest,
-  ExtraTool,
-  ExtraToolAttachment,
-  ListExtraToolsParams,
-  UpdateAttachmentRequest,
-  UpdateExtraToolRequest,
-} from "@/services/extra-tools/types";
+  ActionKind,
+  BotAction,
+  UpsertBotActionRequest,
+} from "@/services/actions/types";
 import routes from "@/services/routes";
 
 export type UserBotAction = "start" | "pause" | "stop" | "restart";
@@ -127,63 +123,20 @@ export async function listMyLogs(params: ListLogsParams = {}) {
   return response.data.data;
 }
 
-export async function listMyTools(params: ListExtraToolsParams = {}) {
-  const response = await api.get<ApiSuccess<{ tools: ExtraTool[] }>>(
-    routes.meTools.tools,
-    { params },
+export async function listMyBotActions(botId: number) {
+  const response = await api.get<ApiSuccess<{ actions: BotAction[] }>>(
+    routes.meBots.actions(botId),
   );
   return response.data.data;
 }
 
-export async function getMyTool(id: string) {
-  const response = await api.get<ApiSuccess<{ tool: ExtraTool }>>(
-    routes.meTools.tool(id),
-  );
-  return response.data.data;
-}
-
-export async function createMyTool(input: CreateExtraToolRequest) {
-  const response = await api.post<ApiSuccess<{ tool: ExtraTool }>>(
-    routes.meTools.tools,
-    input,
-  );
-  return response.data.data;
-}
-
-export async function updateMyTool(id: string, input: UpdateExtraToolRequest) {
-  const response = await api.patch<
-    ApiSuccess<{ tool: ExtraTool; queuedBotIds: number[] }>
-  >(routes.meTools.tool(id), input);
-  return response.data.data;
-}
-
-export async function createMyToolAttachment(
-  toolId: string,
-  input: CreateAttachmentRequest,
+export async function upsertMyBotAction(
+  botId: number,
+  kind: ActionKind,
+  input: UpsertBotActionRequest,
 ) {
-  const response = await api.post<
-    ApiSuccess<{ attachment: ExtraToolAttachment; queued: boolean }>
-  >(routes.meTools.attachments(toolId), input);
-  return response.data.data;
-}
-
-export async function updateMyToolAttachment(
-  toolId: string,
-  attachmentId: string,
-  input: UpdateAttachmentRequest,
-) {
-  const response = await api.patch<
-    ApiSuccess<{ attachment: ExtraToolAttachment; queued: boolean }>
-  >(routes.meTools.attachment(toolId, attachmentId), input);
-  return response.data.data;
-}
-
-export async function deleteMyToolAttachment(
-  toolId: string,
-  attachmentId: string,
-) {
-  const response = await api.delete<ApiSuccess<{ queued: boolean }>>(
-    routes.meTools.attachment(toolId, attachmentId),
-  );
+  const response = await api.put<
+    ApiSuccess<{ action: BotAction; queued: boolean }>
+  >(routes.meBots.action(botId, kind), input);
   return response.data.data;
 }

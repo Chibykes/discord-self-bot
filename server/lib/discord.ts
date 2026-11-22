@@ -107,8 +107,17 @@ export default class Discord {
 
     this.record("info", "Registering Discord event handlers");
     this.client.once("ready", this.handleOnReady);
-    this.client.on("guildMemberAdd", this.handleOnGuildMemberAdd);
-    if (this.config.FRIEND_WELCOME_MESSAGE?.trim()) {
+
+    const enabled = this.config.ENABLED_ACTIONS ?? {
+      join_notification: true, // backward-safe default if missing
+      friend_welcome: Boolean(this.config.FRIEND_WELCOME_MESSAGE?.trim()),
+    };
+
+    if (enabled.join_notification) {
+      this.client.on("guildMemberAdd", this.handleOnGuildMemberAdd);
+      this.record("info", "Join notification handler registered");
+    }
+    if (enabled.friend_welcome && this.config.FRIEND_WELCOME_MESSAGE?.trim()) {
       this.client.on("relationshipAdd", this.handleOnRelationshipAdd);
       this.client.on("relationshipUpdate", this.handleOnRelationshipUpdate);
       this.record("info", "Friend welcome handler registered");
@@ -125,7 +134,10 @@ export default class Discord {
     try {
       await this.login();
       this.connected = true;
-      if (this.config.PREFERRED_NOTIFICATION_METHOD !== "telegram") {
+      if (
+        enabled.join_notification &&
+        this.config.PREFERRED_NOTIFICATION_METHOD !== "telegram"
+      ) {
         await this.ensureNotificationGuild();
       }
     } catch (error) {

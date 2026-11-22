@@ -1,12 +1,9 @@
 "use client";
 
 import type { ComponentType, ReactNode } from "react";
-import { ProfileAdd } from "iconsax-react";
+import { Notification, ProfileAdd } from "iconsax-react";
 import { cn } from "cn";
-import type {
-  BotExtraToolRef,
-  ExtraToolKind,
-} from "@/services/extra-tools/types";
+import type { ActionKind, BotActionRef } from "@/services/actions/types";
 
 type IconsaxIcon = ComponentType<{
   size?: string | number;
@@ -15,56 +12,57 @@ type IconsaxIcon = ComponentType<{
   className?: string;
 }>;
 
-export type { BotExtraToolRef };
+export type { BotActionRef };
 
-export const EXTRA_TOOL_ICONS: Record<
-  ExtraToolKind,
+export const ACTION_ICONS: Record<
+  ActionKind,
   { label: string; Icon: IconsaxIcon }
 > = {
+  join_notification: {
+    label: "Join Notification",
+    Icon: Notification,
+  },
   friend_welcome: {
     label: "Friend Welcome",
     Icon: ProfileAdd,
   },
 };
 
-export function extraToolMeta(kind: string) {
-  if (kind in EXTRA_TOOL_ICONS) {
-    return EXTRA_TOOL_ICONS[kind as ExtraToolKind];
+export function actionMeta(kind: string) {
+  if (kind in ACTION_ICONS) {
+    return ACTION_ICONS[kind as ActionKind];
   }
   return null;
 }
 
-type BotExtraToolIconsProps = {
-  tools?: BotExtraToolRef[] | null;
+type BotActionIconsProps = {
+  actions?: BotActionRef[] | null;
   size?: number;
   className?: string;
   empty?: ReactNode;
 };
 
-export function BotExtraToolIcons({
-  tools,
+export function BotActionIcons({
+  actions,
   size = 16,
   className,
   empty = <span className="text-muted-foreground">—</span>,
-}: BotExtraToolIconsProps) {
-  const list = tools ?? [];
+}: BotActionIconsProps) {
+  const list = (actions ?? []).filter((action) => action.enabled);
   if (list.length === 0) return <>{empty}</>;
 
   return (
     <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
-      {list.map((tool) => {
-        const meta = extraToolMeta(tool.kind);
+      {list.map((action) => {
+        const meta = actionMeta(action.kind);
         if (!meta) return null;
         const { Icon, label } = meta;
         return (
           <span
-            key={tool.kind}
-            title={`${label}${tool.enabled ? "" : " (off)"}`}
-            aria-label={`${label}${tool.enabled ? "" : " disabled"}`}
-            className={cn(
-              "inline-flex text-[var(--accent-brand)]",
-              !tool.enabled && "opacity-40",
-            )}
+            key={action.kind}
+            title={label}
+            aria-label={label}
+            className="inline-flex text-[var(--accent-brand)]"
           >
             <Icon size={size} color="currentColor" variant="Linear" />
           </span>

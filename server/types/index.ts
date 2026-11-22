@@ -38,4 +38,8 @@ export interface Config {
   EXPIRES_AT?: string | null;
   /** DM sent when friendship becomes FRIEND; null/empty disables handler */
   FRIEND_WELCOME_MESSAGE?: string | null;
+  ENABLED_ACTIONS?: {
+    join_notification: boolean;
+    friend_welcome: boolean;
+  };
 }

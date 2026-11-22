@@ -29,7 +29,8 @@ Package manager: **pnpm**. Path alias: `@/*` → repo root.
 | HTTP API | `app/api/v1/{me,admin,webhooks,health}/` |
 | Controllers | `server/controllers/` |
 | Domain / DB | `server/services/` |
-| Discord / Telegram / crypto | `server/lib/` |
+| Discord / Telegram / crypto / actions | `server/lib/`, `server/lib/actions/` |
+| Per-bot action enablement | `BotAction` + `BotActionService`; handlers gated in `discord.ts` |
 | Auth middleware (API) | `server/middleware/` |
 | Client fetch + React Query | `services/`, `lib/api.ts` |
 | UI | `components/admin/`, `components/user/`, `components/ui/` |

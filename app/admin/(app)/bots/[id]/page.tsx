@@ -8,19 +8,9 @@ import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
 import { toastBotAction } from "@/lib/bot-action-toast";
 import { BotControls, statusClass } from "@/components/admin/bot-controls";
-import { BotExtraToolIcons } from "@/lib/extra-tool-icons";
-import { TargetSpaceFields, targetSpaceFromIds } from "@/components/bots/target-space";
-import {
-  TelegramFields,
-  telegramMissing,
-  telegramPayload,
-} from "@/components/bots/telegram-fields";
+import { BotActionIcons } from "@/lib/action-icons";
+import { BotActionsPanel } from "@/components/bots/bot-actions-panel";
 import { NotesField, notesPayload } from "@/components/bots/notes-field";
-import {
-  JoinMessageTemplateField,
-  joinMessageTemplatePayload,
-  type JoinMessageTemplate,
-} from "@/components/bots/join-message-template-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -67,16 +57,7 @@ function toDatetimeLocal(iso: string | null) {
 function formFromBot(bot: AdminBotDetail) {
   return {
     ownerId: bot.ownerId ?? "system",
-    space: targetSpaceFromIds(bot.guildId, bot.channelId),
-    guildId: bot.guildId ?? "",
-    channelId: bot.channelId ?? "",
     discordToken: "",
-    notificationMethod: bot.notificationMethod,
-    joinMessageTemplate: (bot.joinMessageTemplate === "legacy"
-      ? "legacy"
-      : "standard") as JoinMessageTemplate,
-    telegramBotToken: "",
-    telegramChatId: bot.telegramChatId ?? "",
     expiresAt: toDatetimeLocal(bot.expiresAt),
     notes: bot.notes ?? "",
   };
@@ -129,26 +110,8 @@ export default function AdminBotManagerPage() {
 
   function save() {
     if (!form || !bot) return;
-    if (!form.notificationMethod || !form.expiresAt) {
-      toast.error("Notify method and expiry are required");
-      return;
-    }
-    const guildId = form.space === "server" ? form.guildId.trim() : "";
-    const channelId = form.space === "channel" ? form.channelId.trim() : "";
-    if (form.space === "server" && !guildId) {
-      toast.error("Guild id is required");
-      return;
-    }
-    if (form.space === "channel" && !channelId) {
-      toast.error("Channel id is required");
-      return;
-    }
-    if (
-      telegramMissing(form.notificationMethod, form.telegramBotToken, form.telegramChatId, {
-        allowEmptyToken: bot.hasTelegramBotToken,
-      })
-    ) {
-      toast.error("Telegram bot token and chat id are required");
+    if (!form.expiresAt) {
+      toast.error("Expiry is required");
       return;
     }
     const expiry = new Date(form.expiresAt);
@@ -161,13 +124,8 @@ export default function AdminBotManagerPage() {
       {
         id: bot.id,
         userId: form.ownerId === "system" ? "" : form.ownerId,
-        notificationMethod: form.notificationMethod,
         expiresAt: expiry.toISOString(),
-        guildId,
-        channelId,
-        ...telegramPayload(form.notificationMethod, form.telegramBotToken, form.telegramChatId),
         ...notesPayload(form.notes),
-        ...joinMessageTemplatePayload(form.joinMessageTemplate),
         ...(form.discordToken.trim() ? { discordToken: form.discordToken.trim() } : {}),
       },
       {
@@ -279,38 +237,10 @@ export default function AdminBotManagerPage() {
               </div>
               <div>
                 <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
-                  Guild
-                </dt>
-                <dd className="mt-1 font-mono text-sm">{bot.guildId || "—"}</dd>
-              </div>
-              <div>
-                <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
-                  Channel
-                </dt>
-                <dd className="mt-1 font-mono text-sm">{bot.channelId || "—"}</dd>
-              </div>
-              <div>
-                <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
-                  Notify
-                </dt>
-                <dd className="mt-1 text-sm tracking-wider uppercase">
-                  {bot.notificationMethod}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
-                  Join message
-                </dt>
-                <dd className="mt-1 text-sm tracking-wider uppercase">
-                  {bot.joinMessageTemplate}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[10px] tracking-wider text-muted-foreground uppercase">
-                  Extra tools
+                  Actions
                 </dt>
                 <dd className="mt-1">
-                  <BotExtraToolIcons tools={bot.extraTools} size={18} />
+                  <BotActionIcons actions={bot.actions} size={18} />
                 </dd>
               </div>
               <div>
@@ -346,12 +276,15 @@ export default function AdminBotManagerPage() {
             </dl>
           </section>
 
+          <BotActionsPanel botId={bot.id} role="admin" />
+
           <Sheet open={editOpen} onOpenChange={setEditOpen}>
             <SheetContent className="overflow-y-auto rounded-none border-border bg-[var(--surface)] sm:max-w-md">
               <SheetHeader>
                 <SheetTitle className="font-display text-2xl">EDIT BOT</SheetTitle>
                 <SheetDescription>
-                  Blank Discord token keeps the current token.
+                  General settings only. Join notify / friend welcome live on
+                  the Actions panel. Blank Discord token keeps the current token.
                 </SheetDescription>
               </SheetHeader>
               {form ? (
@@ -391,46 +324,6 @@ export default function AdminBotManagerPage() {
                   autoComplete="off"
                 />
               </div>
-              <TargetSpaceFields
-                space={form.space}
-                onSpaceChange={(space) => setForm({ ...form, space })}
-                guildId={form.guildId}
-                onGuildIdChange={(guildId) => setForm({ ...form, guildId })}
-                channelId={form.channelId}
-                onChannelIdChange={(channelId) => setForm({ ...form, channelId })}
-              />
-              <div className="space-y-2">
-                <Label htmlFor="method" className="text-xs tracking-wider uppercase">
-                  Notify via
-                </Label>
-                <Select
-                  value={form.notificationMethod}
-                  onValueChange={(value) => setForm({ ...form, notificationMethod: value })}
-                >
-                  <SelectTrigger id="method" className="w-full rounded-none">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="discord">Discord</SelectItem>
-                    <SelectItem value="telegram">Telegram</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <TelegramFields
-                method={form.notificationMethod}
-                token={form.telegramBotToken}
-                onTokenChange={(telegramBotToken) => setForm({ ...form, telegramBotToken })}
-                chatId={form.telegramChatId}
-                onChatIdChange={(telegramChatId) => setForm({ ...form, telegramChatId })}
-                tokenRequired={!bot?.hasTelegramBotToken}
-                tokenHint={bot?.telegramBotToken}
-              />
-              <JoinMessageTemplateField
-                value={form.joinMessageTemplate}
-                onChange={(joinMessageTemplate) =>
-                  setForm({ ...form, joinMessageTemplate })
-                }
-              />
               <div className="space-y-2">
                 <Label htmlFor="expiresAt" className="text-xs tracking-wider uppercase">
                   Expires

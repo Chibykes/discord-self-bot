@@ -1,7 +1,5 @@
-"use client";
-
-import { AdminExtraTools } from "@/components/admin/admin-extra-tools";
+import { redirect } from "next/navigation";
 
 export default function AdminExtraToolsPage() {
-  return <AdminExtraTools />;
+  redirect("/admin/bots");
 }
