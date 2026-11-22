@@ -237,6 +237,29 @@ export async function adjustUserBalance(input: {
   return response.data.data;
 }
 
+export type NonecapSetting = {
+  key: string;
+  hasValue: boolean;
+  maskedValue: string | null;
+  source: "database" | "env" | "none";
+  updatedAt: string | null;
+};
+
+export async function getNonecapSetting() {
+  const response = await api.get<ApiSuccess<{ setting: NonecapSetting }>>(
+    routes.admin.settings.nonecap,
+  );
+  return response.data.data;
+}
+
+export async function updateNonecapSetting(input: { apiKey: string }) {
+  const response = await api.patch<ApiSuccess<{ setting: NonecapSetting }>>(
+    routes.admin.settings.nonecap,
+    input,
+  );
+  return response.data.data;
+}
+
 export async function listTools(params: ListExtraToolsParams = {}) {
   const response = await api.get<ApiSuccess<{ tools: ExtraTool[] }>>(
     routes.admin.tools.tools,

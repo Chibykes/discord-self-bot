@@ -40,6 +40,9 @@ const routes = {
       attachment: (id: string, attachmentId: string) =>
         `/admin/tools/${id}/attachments/${attachmentId}`,
     },
+    settings: {
+      nonecap: "/admin/settings/nonecap",
+    },
     billing: {
       rates: "/admin/billing/rates",
       rate: (code: string) => `/admin/billing/rates/${code}`,

@@ -2,35 +2,52 @@ import "server-only";
 
 import { NoneCap } from "nonecap";
 import type { Captcha } from "discord.js-selfbot-v13";
+import {
+  APP_SETTING_KEYS,
+  AppSettingsService,
+} from "@/server/services/app-settings";
 import { AppLogger } from "@/server/utils/logger";
 
 const DISCORD_CAPTCHA_URL = "https://discord.com";
 
 let client: NoneCap | null = null;
+let cachedKey: string | null = null;
 
-function getClient() {
-  const apiKey = process.env.NONECAP_API_KEY?.trim();
+export function invalidateNoneCapClient() {
+  client = null;
+  cachedKey = null;
+}
+
+async function resolveApiKey() {
+  const fromDb = await AppSettingsService.getOpen(APP_SETTING_KEYS.nonecapApiKey);
+  if (fromDb) return fromDb;
+  return process.env.NONECAP_API_KEY?.trim() ?? "";
+}
+
+async function getClient() {
+  const apiKey = await resolveApiKey();
   if (!apiKey) return null;
-  if (!client) {
+  if (!client || cachedKey !== apiKey) {
     client = new NoneCap({ apiKey });
+    cachedKey = apiKey;
   }
   return client;
 }
 
 /**
  * discord.js-selfbot-v13 captchaSolver: solve Discord hCaptcha via NoneCap.
- * Returns the token string the REST layer retries with.
+ * Key: DB app_settings.nonecap_api_key (sealed) → else NONECAP_API_KEY env.
  * @see https://nonecap.com/sdk/
  */
 export async function solveDiscordCaptcha(
   captcha: Captcha,
   userAgent: string,
 ): Promise<string> {
-  const nc = getClient();
+  const nc = await getClient();
   if (!nc) {
     const err = new Error("CAPTCHA_SOLVER_NOT_CONFIGURED");
     err.cause =
-      "Set NONECAP_API_KEY (nc_live_… from dashboard.nonecap.com) to solve Discord captchas";
+      "Set NoneCap API key in Admin → Settings (or NONECAP_API_KEY env)";
     throw err;
   }
 

@@ -20,6 +20,7 @@ import {
   updateBot,
   updateBotPrice,
   updateDepositMethod,
+  updateNonecapSetting,
   updateTool,
   updateToolAttachment,
   updateUser,
@@ -267,5 +268,13 @@ export function useDeleteToolAttachment() {
       if (data?.queued) scheduleBotStatusRefresh(invalidate);
       else invalidate();
     },
+  });
+}
+
+export function useUpdateNonecapSetting() {
+  const invalidate = useAdminInvalidator();
+  return useMutation({
+    mutationFn: (input: { apiKey: string }) => updateNonecapSetting(input),
+    onSettled: invalidate,
   });
 }

@@ -21,6 +21,9 @@ export const queryKeys = {
     tools: (params?: ListExtraToolsParams) =>
       ["admin", "tools", params ?? {}] as const,
     tool: (id: string) => ["admin", "tools", id] as const,
+    settings: {
+      nonecap: ["admin", "settings", "nonecap"] as const,
+    },
     billing: {
       rates: ["admin", "billing", "rates"] as const,
       depositMethods: ["admin", "billing", "deposit-methods"] as const,

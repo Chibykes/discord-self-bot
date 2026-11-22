@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Category, Cpu, DocumentText, HambergerMenu, Logout, Profile2User, Setting2, WalletMoney } from "iconsax-react";
+import { Category, Cpu, DocumentText, HambergerMenu, Logout, Profile2User, Setting2, Setting4, WalletMoney } from "iconsax-react";
 import { useState } from "react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ const navItems = [
   { href: "/admin/bots", label: "Bots", icon: Cpu },
   { href: "/admin/tools", label: "Extra Tools", icon: Setting2 },
   { href: "/admin/billing", label: "Billing", icon: WalletMoney },
+  { href: "/admin/settings", label: "Settings", icon: Setting4 },
   { href: "/admin/logs", label: "Logs", icon: DocumentText },
 ] as const;
 

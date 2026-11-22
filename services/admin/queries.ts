@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   getBot,
   getBotPrice,
+  getNonecapSetting,
   getOverview,
   getTool,
   listBillingDeposits,
@@ -122,5 +123,12 @@ export function useAdminTool(id: string, enabled = true) {
     queryKey: queryKeys.admin.tool(id),
     queryFn: () => getTool(id),
     enabled: enabled && Boolean(id),
+  });
+}
+
+export function useAdminNonecapSetting() {
+  return useQuery({
+    queryKey: queryKeys.admin.settings.nonecap,
+    queryFn: getNonecapSetting,
   });
 }
