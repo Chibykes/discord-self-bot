@@ -154,4 +154,11 @@ export default class AdminController {
       }),
     }));
   }
+
+  static clearLogs(req: Request) {
+    const rawBotId = new URL(req.url).searchParams.get("botId");
+    return HttpResponse.send(200, async () =>
+      AdminService.clearLogs(rawBotId ? Number(rawBotId) : undefined),
+    );
+  }
 }

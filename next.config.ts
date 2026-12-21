@@ -20,7 +20,6 @@ const nextConfig: NextConfig = {
     "pg",
     "winston",
     "winston-daily-rotate-file",
-    "discord.js-selfbot-v13",
     "@trickstarcandina/discordjs-selfbot",
     "node-telegram-bot-api",
     "nonecap",

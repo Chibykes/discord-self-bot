@@ -8,3 +8,9 @@ export async function GET(req: Request) {
   if (denied) return denied;
   return AdminController.listLogs(req);
 }
+
+export async function DELETE(req: Request) {
+  const denied = await AdminAuth.guard(req);
+  if (denied) return denied;
+  return AdminController.clearLogs(req);
+}
