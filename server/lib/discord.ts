@@ -18,6 +18,7 @@ import { solveDiscordCaptcha } from "@/server/lib/nonecap-captcha";
 import { RateLimit } from "@/server/utils/rate-limit";
 
 const FRIEND = RelationshipType.Friend;
+const GUILD_SUBSCRIPTIONS_BULK = 37;
 
 export type DiscordIdentity = {
   userId: string;
@@ -47,6 +48,10 @@ export default class Discord {
     this.client = new Client({
       captchaRetryLimit: 3,
       captchaSolver: solveDiscordCaptcha,
+      // Legacy READY shape (same as discord.js-selfbot-v13). The fork's default
+      // enables CLIENT_STATE_V2, which nests guild names under `properties`
+      // that the fork does not parse, leaving `guild.name` undefined.
+      ws: { capabilities: 0 },
     });
     this.config = config;
     this.hooks = hooks;
@@ -117,8 +122,12 @@ export default class Discord {
 
     if (enabled.join_notification) {
       this.client.on(Events.GuildMemberAdd, this.handleOnGuildMemberAdd);
+      this.client.on(Events.GuildCreate, (guild) =>
+        this.subscribeGuilds([guild.id])
+      );
       this.record("info", "Join notification handler registered");
     }
+    if (this.log.isDebugEnabled()) this.registerDebugHandlers();
     if (enabled.friend_welcome && this.config.FRIEND_WELCOME_MESSAGE?.trim()) {
       this.client.on("relationshipAdd", this.handleOnRelationshipAdd);
       this.client.on("relationshipUpdate", this.handleOnRelationshipUpdate);
@@ -146,6 +155,55 @@ export default class Discord {
       await this.destroy().catch(() => undefined);
       throw error;
     }
+  }
+
+  /**
+   * User accounts only receive GUILD_MEMBER_ADD for guilds they subscribed to
+   * over the gateway (op 37). discord.js-selfbot-v13 sent this automatically;
+   * the v14 fork does not.
+   */
+  private subscribeGuilds(guildIds: string[]) {
+    const shard = this.client.ws.shards.first();
+    if (!shard || guildIds.length === 0) return;
+
+    // Gateway payloads are capped (~15 KB); keep each bulk request small.
+    const chunkSize = 50;
+    for (let i = 0; i < guildIds.length; i += chunkSize) {
+      const subscriptions = Object.fromEntries(
+        guildIds.slice(i, i + chunkSize).map((id) => [
+          id,
+          {
+            typing: true,
+            threads: true,
+            activities: true,
+            member_updates: true,
+            thread_member_lists: [],
+            members: [],
+            channels: {},
+          },
+        ])
+      );
+      shard.send({ op: GUILD_SUBSCRIPTIONS_BULK, d: { subscriptions } });
+    }
+    this.log.debug("Guild subscriptions sent", { guilds: guildIds.length });
+  }
+
+  private registerDebugHandlers() {
+    const token = this.config.DISCORD_TOKEN;
+    this.client.on(Events.Debug, (message) => {
+      this.log.debug(token ? message.replaceAll(token, "[redacted]") : message);
+    });
+    // "raw" is emitted at runtime but missing from the package typings.
+    (this.client as unknown as NodeJS.EventEmitter).on(
+      "raw",
+      (packet: { t?: string | null; d?: { guild_id?: string } }) => {
+        if (!packet.t) return;
+        this.log.debug("Gateway dispatch", {
+          type: packet.t,
+          guildId: packet.d?.guild_id,
+        });
+      }
+    );
   }
 
   private notificationGuildName() {
@@ -361,6 +419,13 @@ export default class Discord {
         userTag: this.client?.user?.tag,
         userId: this.client?.user?.id,
       });
+      if (this.config.ENABLED_ACTIONS?.join_notification ?? true) {
+        const guildIds = [...this.client.guilds.cache.keys()];
+        this.subscribeGuilds(guildIds);
+        this.record("info", "Subscribed to guild member events", {
+          guilds: guildIds.length,
+        });
+      }
     } catch (error) {
       this.record("error", "Failed to handle ready event", { error });
       throw new Error(`Failed to handle on ready: ${error}`);
@@ -371,8 +436,12 @@ export default class Discord {
     try {
       const username = member?.user?.username;
       const userId = member?.user?.id;
-      const guildName = member?.guild?.name;
       const guildId = member?.guild?.id;
+      const guildName =
+        member?.guild?.name ||
+        (guildId
+          ? (await this.client.guilds.fetch(guildId).catch(() => null))?.name
+          : undefined);
 
       // Channel-only mode: only alert for the configured destination when monitoring
       // a single guild is not applicable — throttle join floods instead.
@@ -421,7 +490,7 @@ export default class Discord {
 
       const message =
         this.config.JOIN_MESSAGE_TEMPLATE === "legacy"
-          ? `A new member, ${member.user.tag}, has joined the server: ${member.guild.name}`
+          ? `A new member, ${member.user.tag}, has joined the server: ${guildName}`
           : `:bust_in_silhouette: **User:**       \`${username}\`\n` +
             `:id: **ID:**            \`${userId}\`\n` +
             `:round_pushpin: **Server:**   \`${guildName}\``;
