@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { scheduleBotStatusRefresh } from "@/lib/bot-action-toast";
 import {
   adjustUserBalance,
+  clearLogs,
   createBot,
   createDepositMethod,
   createUser,
@@ -98,6 +99,14 @@ export function useDeleteBot() {
   const invalidate = useAdminInvalidator();
   return useMutation({
     mutationFn: (id: number) => deleteBot(id),
+    onSuccess: invalidate,
+  });
+}
+
+export function useClearLogs() {
+  const invalidate = useAdminInvalidator();
+  return useMutation({
+    mutationFn: (botId?: number) => clearLogs(botId),
     onSuccess: invalidate,
   });
 }

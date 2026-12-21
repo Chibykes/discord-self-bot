@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
 import { toastBotAction } from "@/lib/bot-action-toast";
 import { BotControls, statusClass } from "@/components/admin/bot-controls";
+import { ClearLogsButton } from "@/components/admin/clear-logs-button";
 import { BotActionIcons } from "@/lib/action-icons";
 import { BotActionsPanel } from "@/components/bots/bot-actions-panel";
 import { NotesField, notesPayload } from "@/components/bots/notes-field";
@@ -373,6 +374,12 @@ export default function AdminBotManagerPage() {
             <span className="ml-2 text-muted-foreground">
               bot #{id} — {logs.length} lines
             </span>
+            <div className="ml-auto">
+              <ClearLogsButton
+                botId={id}
+                disabled={logsQuery.isPending || logs.length === 0}
+              />
+            </div>
           </div>
           {logsQuery.isError ? (
             <p className="px-4 py-6 text-[#f87171]">

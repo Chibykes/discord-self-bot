@@ -113,6 +113,14 @@ export async function listLogs(params: ListLogsParams = {}) {
   return response.data.data;
 }
 
+export async function clearLogs(botId?: number) {
+  const response = await api.delete<ApiSuccess<{ deleted: number }>>(
+    routes.admin.logs,
+    { params: botId !== undefined ? { botId } : {} },
+  );
+  return response.data.data;
+}
+
 export async function listBillingRates() {
   const response = await api.get<ApiSuccess<{ rates: CurrencyRate[] }>>(
     routes.admin.billing.rates,

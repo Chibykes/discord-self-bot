@@ -261,4 +261,14 @@ export class AdminService {
   static listLogs(query: ListLogsQuery): Promise<AdminLog[]> {
     return BotService.listLogs(adminActor, query);
   }
+
+  static async clearLogs(botId?: number): Promise<{ deleted: number }> {
+    if (botId !== undefined && (!Number.isInteger(botId) || botId <= 0)) {
+      throw new AdminServiceError(400, "Bot id is invalid");
+    }
+    const { count } = await prisma.activityLog.deleteMany({
+      where: botId !== undefined ? { botId } : {},
+    });
+    return { deleted: count };
+  }
 }

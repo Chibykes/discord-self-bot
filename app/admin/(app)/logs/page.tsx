@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ApiError } from "@/lib/api";
+import { ClearLogsButton } from "@/components/admin/clear-logs-button";
 import { Input } from "@/components/ui/input";
 import { useAdminLogs } from "@/services/admin/queries";
 
@@ -85,6 +86,9 @@ export default function AdminLogsPage() {
           <span className="ml-2 text-muted-foreground">
             bot-console — {logs.length} lines
           </span>
+          <div className="ml-auto">
+            <ClearLogsButton disabled={logsQuery.isPending} />
+          </div>
         </div>
         <ul aria-live="polite" aria-label="Log entries">
           {logs.map((log) => (
