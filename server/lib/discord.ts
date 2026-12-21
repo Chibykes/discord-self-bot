@@ -6,8 +6,8 @@ import {
   Events,
   GuildMember,
   RelationshipType,
-  TextChannel,
   type RelationshipUpdateData,
+  type SendableChannels,
 } from "@trickstarcandina/discordjs-selfbot";
 import type { Config } from "@/server/types";
 import { GeneralUtils } from "@/server/utils";
@@ -325,18 +325,18 @@ export default class Discord {
             await this.ensureNotificationGuild();
           }
 
-          let channelToSendMessage: TextChannel | undefined;
+          let channelToSendMessage: SendableChannels | undefined;
 
           if (this.isGuildProvided()) {
             const channelKey = guildName?.trim() || SYSTEM_CHANNEL_NAME;
             const channel = await this.createOrRetrieveChannel(channelKey);
-            if (channel instanceof TextChannel) {
+            if (channel.isSendable()) {
               channelToSendMessage = channel;
             }
           } else {
-            channelToSendMessage = this.client.channels.cache.get(
+            channelToSendMessage = await this.resolveSendableChannel(
               this.config.DISCORD_CHANNEL_ID
-            ) as TextChannel | undefined;
+            );
           }
 
           if (!channelToSendMessage) {
@@ -369,6 +369,25 @@ export default class Discord {
       });
       throw new Error(`Failed to send message: ${error}`);
     }
+  }
+
+  /**
+   * The fork does not cache READY `private_channels`, so DM / group DM channels
+   * (and any uncached guild channel) must be fetched over REST.
+   */
+  private async resolveSendableChannel(channelId: string | undefined) {
+    const id = channelId?.trim();
+    if (!id) return undefined;
+    const channel =
+      this.client.channels.cache.get(id) ??
+      (await this.client.channels.fetch(id).catch((error) => {
+        this.record("warn", "Failed to fetch notification channel", {
+          channelId: id,
+          error,
+        });
+        return null;
+      }));
+    return channel?.isSendable() ? channel : undefined;
   }
 
   async createOrRetrieveChannel(guildName: string) {
@@ -502,7 +521,6 @@ export default class Discord {
       });
     } catch (error) {
       this.record("error", "Failed to handle guild member add", { error });
-      throw new Error(`Failed to handle guild member add: ${error}`);
     }
   };
 
