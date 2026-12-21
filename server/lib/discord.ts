@@ -395,7 +395,9 @@ export default class Discord {
       throw new Error("Guild ID is required");
     }
 
-    const guild = this.client.guilds.cache.get(this.config.GUILD_ID);
+    const guild =
+      this.client.guilds.cache.get(this.config.GUILD_ID) ??
+      (await this.client.guilds.fetch(this.config.GUILD_ID).catch(() => null));
     if (!guild) {
       throw new Error("Guild not found");
     }
