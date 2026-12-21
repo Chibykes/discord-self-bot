@@ -1,7 +1,7 @@
 import "server-only";
 
 import { NoneCap } from "nonecap";
-import type { Captcha } from "discord.js-selfbot-v13";
+import type { CaptchaError } from "@trickstarcandina/discordjs-selfbot";
 import {
   APP_SETTING_KEYS,
   AppSettingsService,
@@ -35,12 +35,12 @@ async function getClient() {
 }
 
 /**
- * discord.js-selfbot-v13 captchaSolver: solve Discord hCaptcha via NoneCap.
+ * Discord client captchaSolver: solve Discord hCaptcha via NoneCap.
  * Key: DB app_settings.nonecap_api_key (sealed) → else NONECAP_API_KEY env.
  * @see https://nonecap.com/sdk/
  */
 export async function solveDiscordCaptcha(
-  captcha: Captcha,
+  captcha: CaptchaError,
   userAgent: string,
 ): Promise<string> {
   const nc = await getClient();

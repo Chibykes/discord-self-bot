@@ -1,12 +1,14 @@
 import "server-only";
 
 import {
+  ChannelType,
   Client,
-  Constants,
+  Events,
   GuildMember,
+  RelationshipType,
   TextChannel,
-} from "discord.js-selfbot-v13";
-import type { ChannelTypes } from "discord.js-selfbot-v13/typings/enums.js";
+  type RelationshipUpdateData,
+} from "@trickstarcandina/discordjs-selfbot";
 import type { Config } from "@/server/types";
 import { GeneralUtils } from "@/server/utils";
 import { AppLogger, type Logger } from "@/server/utils/logger";
@@ -15,7 +17,7 @@ import { solveDiscordCaptcha } from "@/server/lib/nonecap-captcha";
 
 import { RateLimit } from "@/server/utils/rate-limit";
 
-const FRIEND = Constants.RelationshipTypes.FRIEND;
+const FRIEND = RelationshipType.Friend;
 
 export type DiscordIdentity = {
   userId: string;
@@ -106,7 +108,7 @@ export default class Discord {
     if (this.connected) return;
 
     this.record("info", "Registering Discord event handlers");
-    this.client.once("ready", this.handleOnReady);
+    this.client.once(Events.ClientReady, this.handleOnReady);
 
     const enabled = this.config.ENABLED_ACTIONS ?? {
       join_notification: true, // backward-safe default if missing
@@ -114,7 +116,7 @@ export default class Discord {
     };
 
     if (enabled.join_notification) {
-      this.client.on("guildMemberAdd", this.handleOnGuildMemberAdd);
+      this.client.on(Events.GuildMemberAdd, this.handleOnGuildMemberAdd);
       this.record("info", "Join notification handler registered");
     }
     if (enabled.friend_welcome && this.config.FRIEND_WELCOME_MESSAGE?.trim()) {
@@ -122,10 +124,10 @@ export default class Discord {
       this.client.on("relationshipUpdate", this.handleOnRelationshipUpdate);
       this.record("info", "Friend welcome handler registered");
     }
-    this.client.on("error", (error) => {
+    this.client.on(Events.Error, (error) => {
       this.record("error", "Discord client error", { error });
     });
-    this.client.on("invalidated", () => {
+    this.client.on(Events.Invalidated, () => {
       this.connected = false;
       this.record("error", "Discord session invalidated");
       this.hooks.onDisconnect?.("session invalidated");
@@ -191,8 +193,9 @@ export default class Discord {
       this.record("info", "Creating notification guild", {
         guildName: expectedName,
       });
-      guild = await this.client.guilds.create(expectedName, {
-        channels: [{ name: SYSTEM_CHANNEL_NAME, type: 0 }],
+      guild = await this.client.guilds.create({
+        name: expectedName,
+        channels: [{ name: SYSTEM_CHANNEL_NAME, type: ChannelType.GuildText }],
       });
       this.record("info", "Notification guild created", {
         guildId: guild.id,
@@ -325,7 +328,8 @@ export default class Discord {
 
     const channel = guild.channels.cache.find(
       (channel) =>
-        channel.name === generatedChannelName && channel.type === "GUILD_TEXT"
+        channel.name === generatedChannelName &&
+        channel.type === ChannelType.GuildText
     );
 
     if (!channel) {
@@ -333,12 +337,10 @@ export default class Discord {
         guildId: this.config.GUILD_ID,
         channelName: generatedChannelName,
       });
-      const newChannel = await guild.channels.create<ChannelTypes.GUILD_TEXT>(
-        generatedChannelName,
-        {
-          type: 0,
-        }
-      );
+      const newChannel = await guild.channels.create({
+        name: generatedChannelName,
+        type: ChannelType.GuildText,
+      });
       this.record("info", "Guild text channel created", {
         channelId: newChannel.id,
         channelName: generatedChannelName,
@@ -440,7 +442,7 @@ export default class Discord {
   }
 
   private isFriendType(type: unknown) {
-    return type === FRIEND || type === "FRIEND";
+    return type === FRIEND;
   }
 
   private isCaptchaError(error: unknown) {
@@ -459,9 +461,7 @@ export default class Discord {
     if (this.isCaptchaError(error)) return false;
     const code = "code" in error ? Number(error.code) : NaN;
     const status = "status" in error ? Number(error.status) : NaN;
-    const httpStatus =
-      "httpStatus" in error ? Number(error.httpStatus) : NaN;
-    return code === 500 || status === 500 || httpStatus === 500;
+    return code === 500 || status === 500;
   }
 
   private sleep(ms: number) {
@@ -548,8 +548,8 @@ export default class Discord {
 
   handleOnRelationshipUpdate = async (
     userId: string,
-    oldData: { type: unknown },
-    newData: { type: unknown }
+    oldData: RelationshipUpdateData,
+    newData: RelationshipUpdateData
   ) => {
     try {
       if (!this.friendWelcomeText()) return;

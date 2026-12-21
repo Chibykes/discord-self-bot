@@ -56,7 +56,7 @@ Load every bot with `status = running` and `isActive = true`. Skip ids already c
 
 ## Discord lib
 
-`server/lib/discord.ts` still owns one `discord.js-selfbot-v13` client. It does not know about Prisma. The runtime owns persistence. The class gained the pieces needed to be started and stopped from a long-lived server process.
+`server/lib/discord.ts` still owns one `@trickstarcandina/discordjs-selfbot` (discord.js v14) client. It does not know about Prisma. The runtime owns persistence. The class gained the pieces needed to be started and stopped from a long-lived server process.
 
 ### `destroy()`
 

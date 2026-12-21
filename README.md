@@ -30,7 +30,7 @@ If you need legitimate automation, build a proper Discord **bot** with the offic
 - Prisma 7 + PostgreSQL 16
 - Clerk (end users), jose JWT cookie (admin)
 - Paystack (credit deposits)
-- `discord.js-selfbot-v13`, Telegram (`node-telegram-bot-api`)
+- `@trickstarcandina/discordjs-selfbot` (discord.js v14 fork), Telegram (`node-telegram-bot-api`)
 - Docker Compose (postgres, redis, migrate, app), optional PM2
 
 Redis is defined in Compose and env, but **not used by application code yet**.
